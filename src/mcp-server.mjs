@@ -82,6 +82,12 @@ export const TOOL_DEFINITIONS = [
           description: 'Optional requested video range in seconds (期望查阅的时间范围)',
         },
         durationSec: { type: 'number', minimum: 0, description: 'Optional total video duration in seconds (视频总时长秒)' },
+        includeOtherProjects: {
+          type: 'boolean',
+          default: false,
+          description:
+            'Optional: when true and not found in current project, search other projects read-only for public URLs (YouTube/Bilibili/Xiaohongshu/Douyin/X/GitHub/web); local private files are never shared across projects.',
+        },
       },
       required: ['project', 'urlOrPath'],
       additionalProperties: false,
@@ -134,6 +140,12 @@ export const TOOL_DEFINITIONS = [
         platform: {
           type: 'string',
           description: 'Optional platform filter: youtube / bilibili / xiaohongshu / douyin / web / local',
+        },
+        includeOtherProjects: {
+          type: 'boolean',
+          default: false,
+          description:
+            'Optional: when true, also search other projects read-only for public media/web links (local private files are always excluded).',
         },
       },
       required: ['project', 'query'],

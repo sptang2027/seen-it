@@ -800,3 +800,255 @@ test('scanProjectsBatch reports skippedProjectsCount when more than 30 projects 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('public URLs share read-only across projects while private local files and placeholders stay isolated', () => {
+  const tmpDir = makeTempDir('media-memory-cross-proj-');
+  const secretFile = path.join(tmpDir, 'private-resume.md');
+  fs.writeFileSync(secretFile, '# 私密简历\n保密内容 CROSS_SECRET_TOKEN\n', 'utf8');
+  const store = createMediaMemoryStore({ baseDir: tmpDir });
+  const hookPath = path.join(REPO_ROOT, 'hooks', 'pre-invocation.mjs');
+  try {
+    const projA = 'proj-a-source';
+    const projB = 'proj-b-empty';
+    const projAKey = normalizeProjectKey(projA);
+    const projBKey = normalizeProjectKey(projB);
+    const videoUrl = 'https://www.bilibili.com/video/BV1crossShare99';
+    const githubUrl = 'https://github.com/sptang2026/media-memory-mcp';
+    const placeholderUrl = 'https://www.youtube.com/watch?v=crossPh001';
+
+    store.saveSource({
+      project: projA,
+      urlOrPath: videoUrl,
+      title: '跨项目共享 B站视频',
+      summary: 'CROSS_PUBLIC_VIDEO 总结内容',
+      durationSec: 300,
+      watchedIntervals: [{ startSec: 0, endSec: 120 }],
+      segments: [{ heading: '要点', content: 'CROSS_PUBLIC_VIDEO 详细拆解', startSec: 0, endSec: 120 }],
+    });
+    store.saveSource({
+      project: projA,
+      urlOrPath: githubUrl,
+      title: 'Seen It 开源仓库',
+      summary: 'CROSS_PUBLIC_REPO 本地优先媒体记忆',
+      segments: [{ heading: 'README', content: 'CROSS_PUBLIC_REPO 说明' }],
+    });
+    store.saveSource({
+      project: projA,
+      urlOrPath: secretFile,
+      title: '私密简历文档',
+      summary: 'CROSS_SECRET_TOKEN 不可跨项目共享',
+      segments: [{ heading: '保密', content: 'CROSS_SECRET_TOKEN' }],
+    });
+    store.saveSource({
+      project: projA,
+      urlOrPath: placeholderUrl,
+      title: '占位链接',
+      summary: '尚未分析',
+      metadata: { isPlaceholder: true },
+      segments: [{ heading: '来源', content: 'CROSS_PLACEHOLDER_TOKEN' }],
+    });
+
+    // Default remains strictly isolated
+    assert.equal(store.checkSource({ project: projB, urlOrPath: videoUrl, trackStats: false }).exists, false);
+
+    // Cross-project check hits public video & GitHub repo without creating projB folder
+    const crossVid = store.checkSource({
+      project: projB,
+      urlOrPath: `${videoUrl}?spm_id_from=333.1`,
+      trackStats: false,
+      includeOtherProjects: true,
+    });
+    assert.equal(crossVid.exists, true);
+    assert.equal(crossVid.crossProject, true);
+    assert.equal(crossVid.matchedProjectKey, projAKey);
+    assert.equal(crossVid.recommendation, 'inspect_missing_only');
+    assert.equal(fs.existsSync(path.join(tmpDir, projBKey)), false);
+
+    const crossGh = store.checkSource({
+      project: projB,
+      urlOrPath: githubUrl,
+      trackStats: false,
+      includeOtherProjects: true,
+    });
+    assert.equal(crossGh.exists, true);
+    assert.equal(crossGh.crossProject, true);
+
+    // Local private file and placeholder never leak across projects
+    assert.equal(
+      store.checkSource({ project: projB, urlOrPath: secretFile, trackStats: false, includeOtherProjects: true }).exists,
+      false
+    );
+    assert.equal(
+      store.checkSource({ project: projB, urlOrPath: placeholderUrl, trackStats: false, includeOtherProjects: true }).exists,
+      false
+    );
+
+    // Cross-project search returns public video only, excludes private local file & placeholder
+    const pubSearch = store.search({ project: projB, query: 'CROSS_PUBLIC_VIDEO', includeOtherProjects: true, trackStats: false });
+    assert.equal(pubSearch.crossProjectIncluded, true);
+    assert.equal(pubSearch.results.length, 1);
+    assert.equal(pubSearch.results[0].crossProject, true);
+    assert.equal(pubSearch.results[0].sourceProjectKey, projAKey);
+
+    const secretSearch = store.search({ project: projB, query: 'CROSS_SECRET_TOKEN', includeOtherProjects: true, trackStats: false });
+    assert.equal(secretSearch.results.length, 0);
+
+    const phSearch = store.search({ project: projB, query: 'CROSS_PLACEHOLDER_TOKEN', includeOtherProjects: true, trackStats: false });
+    assert.equal(phSearch.results.length, 0);
+
+    // PreInvocation hook checks across projects for pasted public URLs and explicit cross-project recall
+    const runHook = (payload) =>
+      JSON.parse(
+        execFileSync(process.execPath, [hookPath], {
+          input: JSON.stringify(payload),
+          env: { ...process.env, MEDIA_MEMORY_HOME: tmpDir },
+          encoding: 'utf8',
+          timeout: 5000,
+        })
+      );
+
+    const hookUrlHit = runHook({
+      invocationNum: 0,
+      lastUserInput: `帮我看看这个视频 ${videoUrl}`,
+      workspacePaths: [projB],
+    });
+    assert.ok(Array.isArray(hookUrlHit.injectSteps));
+    assert.match(hookUrlHit.injectSteps[0].systemMessage.systemMessage, new RegExp(projAKey));
+    assert.match(hookUrlHit.injectSteps[0].systemMessage.systemMessage, /02:00–05:00/);
+
+    const hookCrossRecall = runHook({
+      invocationNum: 0,
+      lastUserInput: '我在别的项目看过的那个视频讲了啥？',
+      workspacePaths: [projB],
+    });
+    assert.ok(Array.isArray(hookCrossRecall.injectSteps));
+    assert.match(hookCrossRecall.injectSteps[0].systemMessage.systemMessage, /includeOtherProjects/);
+
+    // Plain recall in empty project without mentioning other projects stays silent
+    const hookSilent = runHook({
+      invocationNum: 0,
+      lastUserInput: '我之前看过的那个视频讲了啥？',
+      workspacePaths: [projB],
+    });
+    assert.deepEqual(hookSilent, {});
+
+    // Explicit prohibition or meta-discussion must NOT trigger cross-project search
+    const hookForbidden = runHook({
+      invocationNum: 0,
+      lastUserInput: '不要跨项目检索 CROSS_PUBLIC_VIDEO',
+      workspacePaths: [projB],
+    });
+    assert.deepEqual(hookForbidden, {});
+
+    const hookMeta = runHook({
+      invocationNum: 0,
+      lastUserInput: '我们来讨论跨项目共享的设计方案',
+      workspacePaths: [projB],
+    });
+    assert.deepEqual(hookMeta, {});
+
+    // Private IPv6 / IPv4 / internal host / non-whitelisted docs must NEVER share across projects
+    const privateUrls = [
+      'http://[fd12:3456::1]/internal',
+      'http://192.168.1.5/doc',
+      'https://docs.internal.company.com/secret',
+      'https://feishu.cn/docx/private123',
+    ];
+    for (const [idx, pu] of privateUrls.entries()) {
+      store.saveSource({
+        project: projA,
+        urlOrPath: pu,
+        title: `私有地址 ${idx}`,
+        summary: `PRIVATE_NET_TOKEN_${idx}`,
+        segments: [{ heading: '内网', content: `PRIVATE_NET_TOKEN_${idx}` }],
+      });
+      assert.equal(
+        store.checkSource({ project: projB, urlOrPath: pu, trackStats: false, includeOtherProjects: true }).exists,
+        false,
+        `Private URL must not share across projects: ${pu}`
+      );
+      const privSearch = store.search({
+        project: projB,
+        query: `PRIVATE_NET_TOKEN_${idx}`,
+        includeOtherProjects: true,
+        trackStats: false,
+      });
+      assert.equal(privSearch.results.length, 0);
+    }
+
+    // Entries imported from local Markdown notes (archivedFromDoc) must NOT leak across projects even on YouTube URLs
+    const docNoteVideoUrl = 'https://www.youtube.com/watch?v=localNoteLeak1';
+    store.saveSource({
+      project: projA,
+      urlOrPath: docNoteVideoUrl,
+      title: '本地私密选题卡',
+      summary: 'ARCHIVED_FROM_DOC_SECRET',
+      metadata: { archivedFromDoc: true, discoveredFrom: 'private/topic.md' },
+      segments: [{ heading: '私有', content: 'ARCHIVED_FROM_DOC_SECRET' }],
+    });
+    assert.equal(
+      store.checkSource({ project: projB, urlOrPath: docNoteVideoUrl, trackStats: false, includeOtherProjects: true }).exists,
+      false
+    );
+    assert.equal(
+      store.search({ project: projB, query: 'ARCHIVED_FROM_DOC_SECRET', includeOtherProjects: true, trackStats: false }).results.length,
+      0
+    );
+
+    // Local placeholder in project C should fall back to complete public analysis in project A
+    const projC = 'proj-c-placeholder';
+    store.saveSource({
+      project: projC,
+      urlOrPath: videoUrl,
+      title: '本地占位',
+      summary: '占位内容',
+      metadata: { isPlaceholder: true },
+      segments: [{ heading: '来源', content: '占位' }],
+    });
+    const fallbackHit = store.checkSource({
+      project: projC,
+      urlOrPath: videoUrl,
+      trackStats: false,
+      includeOtherProjects: true,
+    });
+    assert.equal(fallbackHit.exists, true);
+    assert.equal(fallbackHit.crossProject, true);
+    assert.equal(fallbackHit.matchedProjectKey, projAKey);
+
+    // SQL pre-filter ensures many local private docs do NOT crowd out a matching public video
+    const crowdProject = 'proj-crowd-docs';
+    for (let i = 0; i < 15; i += 1) {
+      const df = path.join(tmpDir, `crowd-${i}.md`);
+      fs.writeFileSync(df, `# Local ${i}\nCROWD_SHARED_KEY local doc ${i}\n`, 'utf8');
+      store.saveSource({
+        project: crowdProject,
+        urlOrPath: df,
+        title: `CROWD_SHARED_KEY 本地文档 ${i}`,
+        summary: 'CROWD_SHARED_KEY 私有内容',
+        segments: [{ heading: 'H', content: `CROWD_SHARED_KEY local ${i}` }],
+      });
+    }
+    store.saveSource({
+      project: crowdProject,
+      urlOrPath: 'https://www.bilibili.com/video/BV1crowdPub01',
+      title: 'CROWD_SHARED_KEY 公开视频',
+      summary: '公开教程',
+      segments: [{ heading: '教程', content: 'CROWD_SHARED_KEY 公开视频内容' }],
+    });
+    const crowdSearch = store.search({
+      project: projB,
+      query: 'CROWD_SHARED_KEY',
+      limit: 3,
+      includeOtherProjects: true,
+      trackStats: false,
+    });
+    assert.equal(crowdSearch.results.length, 1);
+    assert.equal(crowdSearch.results[0].sourceId, 'bilibili:BV1crowdPub01');
+
+    // Cross-project read-only checks never create projB directory
+    assert.equal(fs.existsSync(path.join(tmpDir, projBKey)), false);
+  } finally {
+    store.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

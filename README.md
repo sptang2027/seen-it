@@ -6,8 +6,8 @@
 
 ## 三大核心亮点（一眼看懂价值）
 
-1. **天生跨 Agent 共享本地记忆（零重扫）**
-   记忆库默认存放在宿主无关的公共目录 `~/.local/share/media-memory-mcp/`，不绑死在任何一家 IDE 内部。在同一台电脑上，**Antigravity / Codex / Claude Code / Cursor** 只要接上同一个 Seen It MCP 服务，就能直接共享同一份已扫资料和视频进度条，换工具不用重新扫描；如使用云端沙盒（如在线版 CodeSandbox）或换电脑，只需把环境变量 `MEDIA_MEMORY_HOME` 指到 iCloud / Dropbox / 私有 Git 同步目录即可。
+1. **天生跨 Agent、公开链接可跨项目只读共享（零重扫）**
+   记忆库默认存放在宿主无关的公共目录 `~/.local/share/media-memory-mcp/`，不绑死在任何一家 IDE 内部。在同一台电脑上，**Antigravity / Codex / Claude Code / Cursor** 只要接上同一个 Seen It MCP 服务，就能直接共享同一份已扫资料和视频进度条，换工具不用重新扫描；公开视频、社媒链接与 GitHub 仓库还支持只读跨项目复用（传 `includeOtherProjects: true`，钩子自动启用），本地私密文档与所有写入仍严格按项目隔离。如使用云端沙盒（如在线版 CodeSandbox）或换电脑，只需把环境变量 `MEDIA_MEMORY_HOME` 指到 iCloud / Dropbox / 私有 Git 同步目录即可。
 2. **直接开口回忆，不用自己翻旧链接**
    问「我昨天发给你的那个渲染视频说了啥？」「上次存的教程还有哪段没看？」时，**不需要死记关键词**——第一层由 AI 结合常驻规则做自然语言理解并主动调 `memory_search` 翻库，第二层由本地 `PreInvocation` 钩子在常见回忆句式下用 **0 Token** 顺手再推一把，双层配合把旧笔记和来源找出来。
 3. **重发旧链接秒认出，绝不重复抓全文 / 重看视频**
@@ -158,7 +158,7 @@ npm run install:plugin
 可以看两条硬证据：① **行为验证**：先归档一条带独特暗号或指定时间段的视频，再新开会话贴带追踪参数的别名链接；命中时工具直接返回 `reuse_memory` 或缩小的 `missingIntervals`，跳过重复抓取与整段转写；② **体量对比**：一条 10 分钟视频或长文原始输入往往数千至数万 Token，而检索/读取命中的切片摘要通常只有几百 Token。内置功能自检也会直观演示“写入 → 去重 → 短词命中 → 隔离”全链路。
 
 ### 5. 隐私和项目隔离怎么做？
-每个项目依据归一化后的标识生成独立目录 `<slug>-<sha256_8>`，拥有各自独立的 `index.sqlite` 与 `archives/` 目录，不存在跨项目共享表。面板和存储层都强制执行目录边界校验（`assertInsideDir`），拒绝目录穿越。UI 运行在隔离 iframe 与默认严格 CSP 下，不发任何外部网络请求。
+每个项目依据归一化后的标识生成独立目录 `<slug>-<sha256_8>`，拥有各自独立的 `index.sqlite` 与 `archives/` 目录，不存在跨项目共享表。默认情况下读写均严格限定在当前项目；仅当明确启用 `includeOtherProjects: true` 时，才允许跨项目**只读**检索**公开媒体与开源平台白名单链接**（YouTube / B站 / 小红书 / 抖音 / X / GitHub / 知乎 / 掘金 / Medium / Substack / arXiv 等）。**本地 `file://` 文档、从本地笔记导入的正文（`archivedFromDoc`）、内网/IP/未知站点以及所有写入操作永远严格隔离**。面板和存储层都强制执行目录边界校验（`assertInsideDir`），拒绝目录穿越。UI 运行在隔离 iframe 与默认严格 CSP 下，不发任何外部网络请求。
 
 ### 6. 为什么不把主题偏好存进 `localStorage`？
 在 MCP Apps 的安全模型中，每次打开视图都会运行在独立的临时源 iframe 里，`localStorage`、`IndexedDB` 与 Cookie 随时会随视图销毁而清空，也无法在不同入口间共享。因此本项目通过 `app_get_preferences` / `app_set_preferences` 将主题偏好原子写入 `~/.local/share/media-memory-mcp/.ui-preferences.json`。

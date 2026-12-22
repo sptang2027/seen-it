@@ -124,6 +124,51 @@ export function classifySourceCategory(source) {
   return 'web';
 }
 
+const IPV4_LITERAL_RE = /^\d+(?:\.\d+){3}$/;
+const PUBLIC_SHAREABLE_HOST_RE =
+  /(?:^|\.)(?:youtube\.com|youtu\.be|bilibili\.com|b23\.tv|xiaohongshu\.com|xhslink\.cn|douyin\.com|iesdouyin\.com|x\.com|twitter\.com|t\.co|vimeo\.com|tiktok\.com|loom\.com|mp\.weixin\.qq\.com|zhihu\.com|juejin\.cn|medium\.com|substack\.com|arxiv\.org|github\.com)$/i;
+
+function isPublicShareableUrl(url) {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) return false;
+  let parsed;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return false;
+  }
+  const host = String(parsed.hostname || '').toLowerCase().replace(/\.$/, '');
+  if (!host || !host.includes('.') || host.includes(':') || host.startsWith('[') || IPV4_LITERAL_RE.test(host)) {
+    return false;
+  }
+  if (
+    host === 'blindbox.local' ||
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.lan') ||
+    host.endsWith('.corp')
+  ) {
+    return false;
+  }
+  return PUBLIC_SHAREABLE_HOST_RE.test(host);
+}
+
+/**
+ * Determine whether a source or canonical object is a public external URL
+ * eligible for read-only cross-project reuse.
+ * Local files, private/IP/unknown hosts, placeholders, and local-note imports are excluded.
+ */
+export function isPublicShareableSource(sourceOrCanonical) {
+  if (!sourceOrCanonical || typeof sourceOrCanonical !== 'object') return false;
+  const platform = String(sourceOrCanonical.platform || '').toLowerCase();
+  if (platform === 'local' || platform === 'doc') return false;
+  if (sourceOrCanonical.metadata?.archivedFromDoc === true) return false;
+  if (sourceOrCanonical.metadata?.isPlaceholder === true) return false;
+  if (sourceOrCanonical.archivedFromDoc === true) return false;
+  if (sourceOrCanonical.isPlaceholder === true) return false;
+  return isPublicShareableUrl(sourceOrCanonical.canonicalUrl);
+}
+
 export function buildSourceTimeline(source) {
   const watched = mergeIntervals(source?.watchedIntervals || [], 1);
   const rawDuration =
@@ -865,20 +910,76 @@ export function createMediaMemoryStore(options = {}) {
     return { projectKey, projectDir, dbPath, archivesDir };
   }
 
-  function openDb(project, { create = true } = {}) {
+  function openDb(project, { create = true, readOnly = false } = {}) {
     const paths = getProjectPaths(project);
     if (connections.has(paths.projectKey)) {
-      return { ...paths, db: connections.get(paths.projectKey) };
+      return { ...paths, db: connections.get(paths.projectKey), tempReadOnly: false };
     }
     if (!create && !fs.existsSync(paths.dbPath)) {
-      return { ...paths, db: null };
+      return { ...paths, db: null, tempReadOnly: false };
+    }
+    if (readOnly) {
+      try {
+        const roDb = new DatabaseSync(paths.dbPath, { readOnly: true });
+        return { ...paths, db: roDb, tempReadOnly: true };
+      } catch {
+        return { ...paths, db: null, tempReadOnly: false };
+      }
     }
     fs.mkdirSync(paths.archivesDir, { recursive: true });
     const db = new DatabaseSync(paths.dbPath);
     initSchema(db);
     migrateLegacyFileUrls(db);
     connections.set(paths.projectKey, db);
-    return { ...paths, db };
+    return { ...paths, db, tempReadOnly: false };
+  }
+
+  function listProjectKeysReadOnly() {
+    if (!fs.existsSync(baseDir)) return [];
+    const savedNames = loadProjectNames();
+    const blindKey = normalizeProjectKey(BLINDBOX_PROJECT);
+    let entries;
+    try {
+      entries = fs.readdirSync(baseDir, { withFileTypes: true });
+    } catch {
+      return [];
+    }
+    const items = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      if (entry.name.startsWith('.')) continue;
+      if (!PROJECT_KEY_PATTERN.test(entry.name)) continue;
+      if (entry.name === blindKey) continue;
+      const dbPath = assertInsideDir(baseDir, path.join(baseDir, entry.name, 'index.sqlite'));
+      if (!fs.existsSync(dbPath)) continue;
+      let lastUpdatedAt = '';
+      try {
+        const opened = openDb(entry.name, { create: false, readOnly: true });
+        if (opened.db) {
+          try {
+            const row = opened.db.prepare('SELECT MAX(updated_at) AS max_u FROM sources').get();
+            lastUpdatedAt = typeof row?.max_u === 'string' ? row.max_u : '';
+          } finally {
+            if (opened.tempReadOnly) {
+              try {
+                opened.db.close();
+              } catch {
+                // Ignore
+              }
+            }
+          }
+        }
+      } catch {
+        // Skip unreadable database
+      }
+      items.push({
+        projectKey: entry.name,
+        label: savedNames[entry.name] || formatProjectLabel(entry.name),
+        lastUpdatedAt,
+      });
+    }
+    items.sort((a, b) => (b.lastUpdatedAt || '').localeCompare(a.lastUpdatedAt || '') || a.projectKey.localeCompare(b.projectKey));
+    return items;
   }
 
   function emptyProjectStats(projectKey = null) {
@@ -986,7 +1087,14 @@ export function createMediaMemoryStore(options = {}) {
     return total;
   }
 
-  function checkSource({ project, urlOrPath, requestedRange = null, durationSec = null, trackStats = true }) {
+  function checkSource({
+    project,
+    urlOrPath,
+    requestedRange = null,
+    durationSec = null,
+    trackStats = true,
+    includeOtherProjects = false,
+  }) {
     const canonical = canonicalizeSource(urlOrPath);
     const { projectKey, db } = openDb(project, { create: false });
 
@@ -995,7 +1103,7 @@ export function createMediaMemoryStore(options = {}) {
         ? durationSec
         : null;
 
-    if (!db) {
+    const buildMissResult = () => {
       const gap =
         canonical.isVideo || requestedRange || effectiveDuration
           ? diffUnwatchedIntervals(requestedRange, [], effectiveDuration)
@@ -1009,29 +1117,77 @@ export function createMediaMemoryStore(options = {}) {
         gap,
         recommendation: gap ? gap.recommendation : 'fetch_new',
       };
-    }
+    };
 
     const row = db
-      .prepare('SELECT * FROM sources WHERE source_id = ?')
-      .get(canonical.sourceId);
+      ? db.prepare('SELECT * FROM sources WHERE source_id = ?').get(canonical.sourceId)
+      : null;
+    const localSource = row ? mapSourceRow(row) : null;
+    const localIsPlaceholder = Boolean(localSource?.metadata?.isPlaceholder);
 
-    if (!row) {
-      const gap =
-        canonical.isVideo || requestedRange || effectiveDuration
-          ? diffUnwatchedIntervals(requestedRange, [], effectiveDuration)
-          : null;
-      return {
-        projectKey,
-        exists: false,
-        source: canonical,
-        segmentCount: 0,
-        watchedIntervals: [],
-        gap,
-        recommendation: gap ? gap.recommendation : 'fetch_new',
-      };
+    if ((!localSource || localIsPlaceholder) && includeOtherProjects && isPublicShareableSource(canonical)) {
+      const candidates = listProjectKeysReadOnly();
+      for (const p of candidates) {
+        if (p.projectKey === projectKey) continue;
+        const other = openDb(p.projectKey, { create: false, readOnly: true });
+        if (!other.db) continue;
+        try {
+          const otherRow = other.db
+            .prepare('SELECT * FROM sources WHERE source_id = ?')
+            .get(canonical.sourceId);
+          if (!otherRow) continue;
+          const otherSource = mapSourceRow(otherRow);
+          if (!isPublicShareableSource(otherSource)) continue;
+          const otherCountRow = other.db
+            .prepare('SELECT COUNT(*) AS cnt FROM segments WHERE source_id = ?')
+            .get(canonical.sourceId);
+          const otherSegCount = Number(otherCountRow?.cnt || 0);
+          const otherDuration = effectiveDuration ?? otherSource.durationSec;
+          let otherGap = null;
+          let otherRec = 'reuse_memory';
+          if (canonical.isVideo || requestedRange || otherSource.watchedIntervals.length > 0) {
+            if (requestedRange || otherDuration) {
+              otherGap = diffUnwatchedIntervals(requestedRange, otherSource.watchedIntervals, otherDuration);
+              otherRec = otherGap.recommendation;
+            } else if (otherSource.watchedIntervals.length > 0) {
+              otherRec = 'reuse_memory';
+            } else {
+              otherRec = otherSegCount > 0 ? 'reuse_memory' : 'fetch_new';
+            }
+          }
+          if (otherRec === 'fetch_new') continue;
+          return {
+            projectKey,
+            crossProject: true,
+            matchedProjectKey: p.projectKey,
+            matchedProjectLabel: p.label,
+            exists: true,
+            source: {
+              ...otherSource,
+              requestedTimeSec: canonical.requestedTimeSec,
+            },
+            segmentCount: otherSegCount,
+            watchedIntervals: otherSource.watchedIntervals,
+            gap: otherGap,
+            recommendation: otherRec,
+          };
+        } finally {
+          if (other.tempReadOnly) {
+            try {
+              other.db.close();
+            } catch {
+              // Ignore
+            }
+          }
+        }
+      }
     }
 
-    const source = mapSourceRow(row);
+    if (!localSource) {
+      return buildMissResult();
+    }
+
+    const source = localSource;
     const countRow = db
       .prepare('SELECT COUNT(*) AS cnt FROM segments WHERE source_id = ?')
       .get(canonical.sourceId);
@@ -1300,134 +1456,48 @@ export function createMediaMemoryStore(options = {}) {
     }
   }
 
-  function search({ project, query, limit = 10, platform = null, trackStats = true }) {
-    if (typeof query !== 'string' || !query.trim()) {
-      return {
-        projectKey: resolveExistingProjectKey(project) || normalizeProjectKey(project),
-        query: '',
-        mode: 'empty',
-        results: [],
-      };
-    }
-    const maxLimit = Math.max(1, Math.min(100, Number.isInteger(limit) ? limit : 10));
-    const tokens = query.trim().split(/\s+/).filter(Boolean);
-    const { projectKey, db } = openDb(project, { create: false });
+  function searchSingleProject({
+    project,
+    query,
+    maxLimit,
+    platformFilter,
+    tokens,
+    trackStats,
+    publicOnly = false,
+    readOnly = false,
+  }) {
+    const opened = openDb(project, { create: false, readOnly });
+    const { projectKey, db, tempReadOnly } = opened;
     if (!db) {
       return { projectKey, query: query.trim(), mode: 'empty', results: [] };
     }
-
-    const platformFilter = typeof platform === 'string' && platform.trim() ? platform.trim().toLowerCase() : null;
+    const candidateLimit = publicOnly ? Math.max(maxLimit * 4, 40) : maxLimit;
     const allTrigramEligible = tokens.every((t) => Array.from(t).length >= 3);
 
-    const runLikeSearch = () => {
-      const clauses = [];
-      const params = [];
+    try {
+      const runLikeSearch = () => {
+        const clauses = [];
+        const params = [];
 
-      if (platformFilter) {
-        clauses.push('s.platform = ?');
-        params.push(platformFilter);
-      }
-
-      for (const tok of tokens) {
-        const pattern = `%${escapeLike(tok.toLowerCase())}%`;
-        clauses.push(`(
-          lower(s.title) LIKE ? ESCAPE '\\' OR
-          lower(COALESCE(seg.heading, '')) LIKE ? ESCAPE '\\' OR
-          lower(COALESCE(seg.content, s.summary)) LIKE ? ESCAPE '\\' OR
-          lower(s.tags_json) LIKE ? ESCAPE '\\' OR
-          lower(COALESCE(seg.tags_json, '')) LIKE ? ESCAPE '\\'
-        )`);
-        params.push(pattern, pattern, pattern, pattern, pattern);
-      }
-
-      const sql = `
-        SELECT
-          s.source_id,
-          s.platform,
-          s.canonical_url,
-          s.title,
-          s.summary,
-          s.tags_json AS source_tags_json,
-          s.archive_path,
-          seg.segment_id,
-          seg.heading,
-          seg.content,
-          seg.start_sec,
-          seg.end_sec,
-          seg.tags_json AS seg_tags_json,
-          seg.kind
-        FROM sources s
-        LEFT JOIN segments seg ON seg.source_id = s.source_id
-        WHERE ${clauses.join(' AND ')}
-        LIMIT 200
-      `;
-
-      const rows = db.prepare(sql).all(...params);
-      const ranked = rows.map((row) => {
-        const sourceTags = safeJsonParse(row.source_tags_json, []);
-        const segTags = safeJsonParse(row.seg_tags_json, []);
-        const combinedTags = uniqueStrings([...sourceTags, ...segTags]);
-        const content = row.content ?? row.summary ?? '';
-        const heading = row.heading ?? '';
-        const score = computeRelevanceScore(
-          {
-            title: row.title,
-            heading,
-            content,
-            tagsText: combinedTags.join(' '),
-          },
-          tokens,
-          query
-        );
-        return {
-          sourceId: row.source_id,
-          platform: row.platform,
-          canonicalUrl: row.canonical_url,
-          title: row.title,
-          archivePath: row.archive_path,
-          segmentId: row.segment_id || null,
-          heading,
-          content,
-          snippet: buildSnippet(content || heading || row.title, tokens),
-          startSec: row.start_sec !== null && row.start_sec !== undefined ? Number(row.start_sec) : null,
-          endSec: row.end_sec !== null && row.end_sec !== undefined ? Number(row.end_sec) : null,
-          tags: combinedTags,
-          kind: row.kind || 'summary',
-          score,
-        };
-      });
-
-      ranked.sort((a, b) => b.score - a.score || a.sourceId.localeCompare(b.sourceId));
-      const sliced = ranked.slice(0, maxLimit);
-      if (trackStats && sliced.length > 0) {
-        const hitChars = sliced.reduce((acc, r) => acc + String(r.content || '').length, 0);
-        const estTokens = Math.min(4000, Math.max(120, Math.round(hitChars * 0.4)));
-        recordReuseStat({
-          projectKey,
-          sourceId: sliced[0].sourceId,
-          avoidedVideoSec: 0,
-          tokensSaved: estTokens,
-          countAsAvoided: false,
-        });
-      }
-      return {
-        projectKey,
-        query: query.trim(),
-        mode: 'like',
-        results: sliced,
-      };
-    };
-
-    if (allTrigramEligible) {
-      try {
-        const matchExpr = tokens.map(escapeFtsToken).join(' AND ');
-        const params = [matchExpr];
-        let platformClause = '';
         if (platformFilter) {
-          platformClause = 'AND s.platform = ?';
+          clauses.push('s.platform = ?');
           params.push(platformFilter);
         }
-        params.push(maxLimit);
+        if (publicOnly) {
+          clauses.push("s.platform NOT IN ('local', 'doc')");
+        }
+
+        for (const tok of tokens) {
+          const pattern = `%${escapeLike(tok.toLowerCase())}%`;
+          clauses.push(`(
+            lower(s.title) LIKE ? ESCAPE '\\' OR
+            lower(COALESCE(seg.heading, '')) LIKE ? ESCAPE '\\' OR
+            lower(COALESCE(seg.content, s.summary)) LIKE ? ESCAPE '\\' OR
+            lower(s.tags_json) LIKE ? ESCAPE '\\' OR
+            lower(COALESCE(seg.tags_json, '')) LIKE ? ESCAPE '\\'
+          )`);
+          params.push(pattern, pattern, pattern, pattern, pattern);
+        }
 
         const sql = `
           SELECT
@@ -1437,6 +1507,7 @@ export function createMediaMemoryStore(options = {}) {
             s.title,
             s.summary,
             s.tags_json AS source_tags_json,
+            s.metadata_json AS source_metadata_json,
             s.archive_path,
             seg.segment_id,
             seg.heading,
@@ -1444,25 +1515,31 @@ export function createMediaMemoryStore(options = {}) {
             seg.start_sec,
             seg.end_sec,
             seg.tags_json AS seg_tags_json,
-            seg.kind,
-            bm25(segments_fts, 0, 0, 4.0, 3.0, 1.0, 2.0) AS rank_score
-          FROM segments_fts
-          JOIN sources s ON s.source_id = segments_fts.source_id
-          LEFT JOIN segments seg ON seg.segment_id = segments_fts.segment_id
-          WHERE segments_fts MATCH ?
-          ${platformClause}
-          ORDER BY rank_score ASC
-          LIMIT ?
+            seg.kind
+          FROM sources s
+          LEFT JOIN segments seg ON seg.source_id = s.source_id
+          WHERE ${clauses.join(' AND ')}
+          LIMIT 200
         `;
 
         const rows = db.prepare(sql).all(...params);
-        const results = rows.map((row) => {
+        const ranked = rows.map((row) => {
           const sourceTags = safeJsonParse(row.source_tags_json, []);
           const segTags = safeJsonParse(row.seg_tags_json, []);
+          const meta = safeJsonParse(row.source_metadata_json, {});
           const combinedTags = uniqueStrings([...sourceTags, ...segTags]);
           const content = row.content ?? row.summary ?? '';
           const heading = row.heading ?? '';
-          const score = Number((-Number(row.rank_score || 0)).toFixed(4));
+          const score = computeRelevanceScore(
+            {
+              title: row.title,
+              heading,
+              content,
+              tagsText: combinedTags.join(' '),
+            },
+            tokens,
+            query
+          );
           return {
             sourceId: row.source_id,
             platform: row.platform,
@@ -1477,16 +1554,21 @@ export function createMediaMemoryStore(options = {}) {
             endSec: row.end_sec !== null && row.end_sec !== undefined ? Number(row.end_sec) : null,
             tags: combinedTags,
             kind: row.kind || 'summary',
+            isPlaceholder: Boolean(meta?.isPlaceholder),
+            archivedFromDoc: Boolean(meta?.archivedFromDoc),
             score,
           };
         });
 
-        if (trackStats && results.length > 0) {
-          const hitChars = results.reduce((acc, r) => acc + String(r.content || '').length, 0);
+        ranked.sort((a, b) => b.score - a.score || a.sourceId.localeCompare(b.sourceId));
+        const filtered = publicOnly ? ranked.filter((r) => isPublicShareableSource(r)) : ranked;
+        const sliced = filtered.slice(0, maxLimit);
+        if (trackStats && sliced.length > 0) {
+          const hitChars = sliced.reduce((acc, r) => acc + String(r.content || '').length, 0);
           const estTokens = Math.min(4000, Math.max(120, Math.round(hitChars * 0.4)));
           recordReuseStat({
             projectKey,
-            sourceId: results[0].sourceId,
+            sourceId: sliced[0].sourceId,
             avoidedVideoSec: 0,
             tokensSaved: estTokens,
             countAsAvoided: false,
@@ -1495,15 +1577,187 @@ export function createMediaMemoryStore(options = {}) {
         return {
           projectKey,
           query: query.trim(),
-          mode: 'fts5',
-          results,
+          mode: 'like',
+          results: sliced,
         };
-      } catch {
-        return runLikeSearch();
+      };
+
+      if (allTrigramEligible) {
+        try {
+          const matchExpr = tokens.map(escapeFtsToken).join(' AND ');
+          const params = [matchExpr];
+          const extraClauses = [];
+          if (platformFilter) {
+            extraClauses.push('AND s.platform = ?');
+            params.push(platformFilter);
+          }
+          if (publicOnly) {
+            extraClauses.push("AND s.platform NOT IN ('local', 'doc')");
+          }
+          params.push(candidateLimit);
+
+          const sql = `
+            SELECT
+              s.source_id,
+              s.platform,
+              s.canonical_url,
+              s.title,
+              s.summary,
+              s.tags_json AS source_tags_json,
+              s.metadata_json AS source_metadata_json,
+              s.archive_path,
+              seg.segment_id,
+              seg.heading,
+              seg.content,
+              seg.start_sec,
+              seg.end_sec,
+              seg.tags_json AS seg_tags_json,
+              seg.kind,
+              bm25(segments_fts, 0, 0, 4.0, 3.0, 1.0, 2.0) AS rank_score
+            FROM segments_fts
+            JOIN sources s ON s.source_id = segments_fts.source_id
+            LEFT JOIN segments seg ON seg.segment_id = segments_fts.segment_id
+            WHERE segments_fts MATCH ?
+            ${extraClauses.join(' ')}
+            ORDER BY rank_score ASC
+            LIMIT ?
+          `;
+
+          const rows = db.prepare(sql).all(...params);
+          const mapped = rows.map((row) => {
+            const sourceTags = safeJsonParse(row.source_tags_json, []);
+            const segTags = safeJsonParse(row.seg_tags_json, []);
+            const meta = safeJsonParse(row.source_metadata_json, {});
+            const combinedTags = uniqueStrings([...sourceTags, ...segTags]);
+            const content = row.content ?? row.summary ?? '';
+            const heading = row.heading ?? '';
+            const score = Number((-Number(row.rank_score || 0)).toFixed(4));
+            return {
+              sourceId: row.source_id,
+              platform: row.platform,
+              canonicalUrl: row.canonical_url,
+              title: row.title,
+              archivePath: row.archive_path,
+              segmentId: row.segment_id || null,
+              heading,
+              content,
+              snippet: buildSnippet(content || heading || row.title, tokens),
+              startSec: row.start_sec !== null && row.start_sec !== undefined ? Number(row.start_sec) : null,
+              endSec: row.end_sec !== null && row.end_sec !== undefined ? Number(row.end_sec) : null,
+              tags: combinedTags,
+              kind: row.kind || 'summary',
+              isPlaceholder: Boolean(meta?.isPlaceholder),
+              archivedFromDoc: Boolean(meta?.archivedFromDoc),
+              score,
+            };
+          });
+          const results = (publicOnly ? mapped.filter((r) => isPublicShareableSource(r)) : mapped).slice(0, maxLimit);
+
+          if (trackStats && results.length > 0) {
+            const hitChars = results.reduce((acc, r) => acc + String(r.content || '').length, 0);
+            const estTokens = Math.min(4000, Math.max(120, Math.round(hitChars * 0.4)));
+            recordReuseStat({
+              projectKey,
+              sourceId: results[0].sourceId,
+              avoidedVideoSec: 0,
+              tokensSaved: estTokens,
+              countAsAvoided: false,
+            });
+          }
+          return {
+            projectKey,
+            query: query.trim(),
+            mode: 'fts5',
+            results,
+          };
+        } catch {
+          return runLikeSearch();
+        }
+      }
+
+      return runLikeSearch();
+    } finally {
+      if (tempReadOnly) {
+        try {
+          db.close();
+        } catch {
+          // Ignore
+        }
+      }
+    }
+  }
+
+  function stripInternalSearchMeta(items) {
+    return items.map(({ isPlaceholder: _ignoredPh, archivedFromDoc: _ignoredDoc, ...rest }) => rest);
+  }
+
+  function search({
+    project,
+    query,
+    limit = 10,
+    platform = null,
+    trackStats = true,
+    includeOtherProjects = false,
+  }) {
+    if (typeof query !== 'string' || !query.trim()) {
+      return {
+        projectKey: resolveExistingProjectKey(project) || normalizeProjectKey(project),
+        query: '',
+        mode: 'empty',
+        results: [],
+      };
+    }
+    const maxLimit = Math.max(1, Math.min(100, Number.isInteger(limit) ? limit : 10));
+    const tokens = query.trim().split(/\s+/).filter(Boolean);
+    const platformFilter = typeof platform === 'string' && platform.trim() ? platform.trim().toLowerCase() : null;
+
+    const primary = searchSingleProject({ project, query, maxLimit, platformFilter, tokens, trackStats });
+    if (!includeOtherProjects) {
+      return { ...primary, results: stripInternalSearchMeta(primary.results) };
+    }
+
+    const seenSourceIds = new Set(primary.results.map((r) => r.sourceId));
+    const merged = [...primary.results];
+    const remaining = Math.max(0, maxLimit - merged.length);
+    if (remaining > 0) {
+      const otherHits = [];
+      for (const p of listProjectKeysReadOnly()) {
+        if (p.projectKey === primary.projectKey) continue;
+        const hit = searchSingleProject({
+          project: p.projectKey,
+          query,
+          maxLimit: Math.min(remaining * 2, 20),
+          platformFilter,
+          tokens,
+          trackStats: false,
+          publicOnly: true,
+          readOnly: true,
+        });
+        for (const r of hit.results) {
+          if (seenSourceIds.has(r.sourceId)) continue;
+          otherHits.push({
+            ...r,
+            crossProject: true,
+            sourceProjectKey: p.projectKey,
+            sourceProjectLabel: p.label,
+          });
+        }
+      }
+      otherHits.sort((a, b) => b.score - a.score || a.sourceId.localeCompare(b.sourceId));
+      for (const item of otherHits) {
+        if (seenSourceIds.has(item.sourceId)) continue;
+        seenSourceIds.add(item.sourceId);
+        merged.push(item);
+        if (merged.length >= maxLimit) break;
       }
     }
 
-    return runLikeSearch();
+    return {
+      ...primary,
+      mode: primary.mode === 'empty' && merged.length > 0 ? 'cross_project' : primary.mode,
+      crossProjectIncluded: true,
+      results: stripInternalSearchMeta(merged),
+    };
   }
 
   function getSegments({ project, urlOrPath = null, sourceId = null, startSec = null, endSec = null }) {

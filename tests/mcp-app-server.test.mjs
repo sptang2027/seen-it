@@ -590,6 +590,54 @@ test('scanProjectLinks discovers media links, short-links, PDFs, and custom dot-
     const beforeHits = store.getStats({ project: wsB }).hits;
     store.checkSource({ project: wsB, urlOrPath: 'https://www.youtube.com/watch?v=dateHead001', trackStats: true });
     assert.equal(store.getStats({ project: wsB }).hits, beforeHits);
+
+    // Dedicated note with 1-2 links + rich body (>= 160 chars) imports real title/summary/chapters and returns reuse_memory
+    const richNote = path.join(wsB, 'tp-demo.md');
+    fs.writeFileSync(
+      richNote,
+      [
+        '---',
+        'title: 零基础用 AI 指挥 Blender 搭 3D 片场实战',
+        'quickPitch: 通过本地剧本 + Blender 3D 场景 + 云端 GPU 渲染稳定角色形象，适合长期系列制作。',
+        'sourceUrl: https://www.youtube.com/watch?v=richNote001',
+        '---',
+        '',
+        '# 零基础用 AI 指挥 Blender 搭 3D 片场实战',
+        '',
+        '## 核心思路与背景',
+        '这份笔记记录了如何用结构化脚本替代纯随机抽卡，先在 Blender 里建立固定摄像机与角色骨骼，再结合云端 GPU 批量输出高分辨率镜头，大幅减少画面抖动与角色脸部崩坏。',
+        '',
+        '## 可复用流程清单',
+        '第一步整理分镜脚本与镜头参数，第二步导出场景工程并交给云端渲染队列执行，第三步回收成片并做音画合成与字幕校对。整套流程可沉淀为跨项目模板长期复用，每次只替换场景资产与台词。',
+      ].join('\n'),
+      'utf8'
+    );
+    // Digest doc with >= 3 links must remain placeholder
+    const digestDoc = path.join(wsB, 'digest-list.md');
+    fs.writeFileSync(
+      digestDoc,
+      [
+        '# 每日链接汇总',
+        '- sourceUrl: https://www.youtube.com/watch?v=digestOne01',
+        '- https://www.youtube.com/watch?v=digestTwo02',
+        '- https://www.youtube.com/watch?v=digestThr03',
+        '以上只是收集的链接列表，还没有单独分析正文要点。'.repeat(6),
+      ].join('\n'),
+      'utf8'
+    );
+    store.scanProjectLinks({ project: wsB, includeVideos: false, includePdfs: false });
+    const richHit = store.checkSource({ project: wsB, urlOrPath: 'https://www.youtube.com/watch?v=richNote001', trackStats: false });
+    assert.equal(richHit.recommendation, 'reuse_memory');
+    assert.equal(richHit.source.title, '零基础用 AI 指挥 Blender 搭 3D 片场实战');
+    assert.equal(richHit.source.metadata.archivedFromDoc, true);
+    assert.ok(!richHit.source.metadata.isPlaceholder);
+    const richDetail = store.getSourceDetail({ project: wsB, sourceId: richHit.source.sourceId });
+    assert.ok(richDetail.segments.length >= 2);
+
+    const digestHit = store.checkSource({ project: wsB, urlOrPath: 'https://www.youtube.com/watch?v=digestOne01', trackStats: false });
+    assert.equal(digestHit.recommendation, 'fetch_new');
+    assert.equal(digestHit.source.metadata.isPlaceholder, true);
+    assert.ok(!/^sourceUrl:/i.test(digestHit.source.title));
   } finally {
     store.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

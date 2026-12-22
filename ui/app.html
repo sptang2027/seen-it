@@ -1877,6 +1877,9 @@
           tlEstSuffix: '（按已看上限估算）',
           tlRemembered: '已记忆：',
           tlPending: '待补读：',
+          tlEmptyFromNote: '已从本地笔记收录要点（未记录分段时长）· 后续补充观看区间后自动显示红绿进度条',
+          tlEmptyFromScan: '来自历史文档补录（暂未记录分段时长）· 后续由 AI 查阅片段后自动显示红绿进度条',
+          tlEmptyNoTime: '已归档摘要（未记录时长区间）· 后续补充观看片段后自动显示红绿进度条',
           tlNoneWatched: '暂无已看片段',
           tlNoneMissing: '已全部覆盖',
           currentTag: '当前',
@@ -1911,7 +1914,7 @@
             apollo: { label: '阿波罗控制台', short: '阿波罗' },
             mint: { label: '薄荷鼠尾草画报', short: '薄荷画报' },
             sky: { label: '加州晴空机柜', short: '晴空机柜' },
-            host: { label: '跟随宿主主题', short: '跟随宿主' },
+            host: { label: '跟随系统', short: '跟随系统' },
           },
           platforms: {
             local: '本地文档',
@@ -2074,6 +2077,9 @@
           tlEstSuffix: ' (est.)',
           tlRemembered: 'Saved: ',
           tlPending: 'Missing: ',
+          tlEmptyFromNote: 'Notes imported from local doc (no segment timestamps) — timeline appears once watched intervals are saved',
+          tlEmptyFromScan: 'Indexed from existing docs without timestamps — timeline appears after AI reviews segments',
+          tlEmptyNoTime: 'Summary archived without timestamps — timeline appears when watched segments are saved',
           tlNoneWatched: 'None watched',
           tlNoneMissing: 'Fully covered',
           currentTag: 'Active',
@@ -2108,7 +2114,7 @@
             apollo: { label: 'Apollo Console', short: 'Apollo' },
             mint: { label: 'Mint Sage', short: 'Mint Sage' },
             sky: { label: 'Sky Cabinet', short: 'Sky' },
-            host: { label: 'Follow Host', short: 'Host' },
+            host: { label: 'Follow System', short: 'System' },
           },
           platforms: {
             local: 'Local Doc',
@@ -2713,8 +2719,19 @@
       }
 
       /* ============ Rendering Helpers ============ */
-      function renderTimelineHtml(timeline, compact) {
+      function renderTimelineHtml(timeline, compact, sourceMeta = null) {
         if (!timeline || !timeline.totalSec || !Array.isArray(timeline.segments) || timeline.segments.length === 0) {
+          if (!compact && timeline && typeof timeline === 'object') {
+            const noteKey =
+              sourceMeta && sourceMeta.archivedFromDoc
+                ? 'tlEmptyFromNote'
+                : sourceMeta && sourceMeta.discoveredFrom
+                  ? 'tlEmptyFromScan'
+                  : 'tlEmptyNoTime';
+            return `<div class="sub-card" style="padding:9px 12px;">
+              <div class="timeline-legend" style="margin:0;"><span>${esc(tr(noteKey))}</span></div>
+            </div>`;
+          }
           return '';
         }
         const pct = Math.round((timeline.coverageRatio || 0) * 100);
@@ -3011,7 +3028,7 @@
         }
 
         if (detail.timeline) {
-          bodyHtml += renderTimelineHtml(detail.timeline, false);
+          bodyHtml += renderTimelineHtml(detail.timeline, false, src.metadata);
         }
 
         const segCount = src.segmentCount || detail.segments.length;

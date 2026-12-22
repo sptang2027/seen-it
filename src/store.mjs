@@ -2289,6 +2289,7 @@ export function createMediaMemoryStore(options = {}) {
         const docMtimeIso = stat.mtime.toISOString();
         const rawLines = raw.split(/\r?\n/);
         let activeHeadingDate = null;
+        const docLinks = new Map();
 
         for (const line of rawLines) {
           if (/^#{1,6}\s+/.test(line)) {
@@ -2362,8 +2363,8 @@ export function createMediaMemoryStore(options = {}) {
             } catch {
               continue;
             }
-            if (!foundLinks.has(canonical.sourceId)) {
-              foundLinks.set(canonical.sourceId, {
+            if (!docLinks.has(canonical.sourceId)) {
+              docLinks.set(canonical.sourceId, {
                 url: canonical.canonicalUrl,
                 sourceId: canonical.sourceId,
                 platform: canonical.platform,
@@ -2373,12 +2374,55 @@ export function createMediaMemoryStore(options = {}) {
                 sourceMtime: entryIso,
               });
             } else {
-              const cur = foundLinks.get(canonical.sourceId);
-              if (cur.sourceMtime && entryIso > cur.sourceMtime) {
-                cur.sourceMtime = entryIso;
-                cur.docRel = rel;
-                cur.docTitle = docTitle;
+              const curDoc = docLinks.get(canonical.sourceId);
+              if (curDoc.sourceMtime && entryIso > curDoc.sourceMtime) {
+                curDoc.sourceMtime = entryIso;
               }
+            }
+          }
+        }
+
+        if (docLinks.size > 0) {
+          const plainBody = body
+            .replace(/```[\s\S]*?```/g, ' ')
+            .replace(/^#+\s*/gm, '')
+            .replace(/https?:\/\/\S+/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+          const isDedicatedNote = docLinks.size >= 1 && docLinks.size <= 2 && plainBody.length >= 160;
+          let noteTitle = docTitle;
+          let noteSummary = '';
+          let noteSegments = [];
+          if (isDedicatedNote) {
+            noteSummary =
+              (typeof frontmatter.quickPitch === 'string' && frontmatter.quickPitch.trim()) ||
+              (typeof frontmatter.summary === 'string' && frontmatter.summary.trim()) ||
+              plainBody.slice(0, 240);
+            const { chapters } = splitMarkdownIntoChapters(body);
+            noteSegments = chapters
+              .filter((ch) => ch && typeof ch.content === 'string' && ch.content.trim())
+              .slice(0, 6)
+              .map((ch) => ({
+                heading: ch.heading || docTitle,
+                content: ch.content.trim().slice(0, 1200),
+                kind: 'chapter',
+              }));
+            if (noteSegments.length === 0 && noteSummary) {
+              noteSegments = [{ heading: docTitle, content: noteSummary, kind: 'summary' }];
+            }
+          }
+
+          for (const entry of docLinks.values()) {
+            const candidate = isDedicatedNote
+              ? { ...entry, isDedicatedNote: true, noteTitle, noteSummary, noteSegments }
+              : { ...entry, isDedicatedNote: false };
+            const cur = foundLinks.get(entry.sourceId);
+            if (!cur) {
+              foundLinks.set(entry.sourceId, candidate);
+            } else if (candidate.isDedicatedNote && !cur.isDedicatedNote) {
+              foundLinks.set(entry.sourceId, candidate);
+            } else if (candidate.isDedicatedNote === cur.isDedicatedNote && cur.sourceMtime && candidate.sourceMtime > cur.sourceMtime) {
+              foundLinks.set(entry.sourceId, candidate);
             }
           }
         }
@@ -2395,31 +2439,52 @@ export function createMediaMemoryStore(options = {}) {
         skippedExisting += 1;
         continue;
       }
-      const titleFromLine =
-        item.contextSnippet && item.contextSnippet.length >= 6 && !item.contextSnippet.startsWith('http')
-          ? item.contextSnippet.slice(0, 56)
-          : `${item.docTitle} · ${item.platform}`;
-      saveSource({
-        project: writeTarget,
-        urlOrPath: item.url,
-        title: titleFromLine,
-        summary: `从项目文档《${item.docRel}》自动发现并留底：${item.contextSnippet || item.url}`,
-        tags: ['自动扫描', item.platform],
-        segments: [
-          {
-            heading: `来源文档：${item.docTitle}`,
-            content: item.contextSnippet || `发现于 ${item.docRel}，后续 AI 读到这条链接时会自动补充详细要点。`,
+      if (item.isDedicatedNote) {
+        saveSource({
+          project: writeTarget,
+          urlOrPath: item.url,
+          title: item.noteTitle,
+          summary: item.noteSummary,
+          tags: ['本地笔记', item.platform],
+          segments: item.noteSegments,
+          metadata: {
+            discoveredFrom: item.docRel,
+            scannedAt: new Date().toISOString(),
+            archivedFromDoc: true,
+            ...(item.sourceMtime ? { sourceMtime: item.sourceMtime } : {}),
           },
-        ],
-        metadata: {
-          discoveredFrom: item.docRel,
-          scannedAt: new Date().toISOString(),
-          isPlaceholder: true,
-          ...(item.sourceMtime ? { sourceMtime: item.sourceMtime } : {}),
-        },
-        updatedAt: item.sourceMtime || null,
-        mergeSegments: false,
-      });
+          updatedAt: item.sourceMtime || null,
+          mergeSegments: false,
+        });
+      } else {
+        const snippet = String(item.contextSnippet || '').trim();
+        const isRawUrlField = /^(?:sourceUrl|url|link|参考链接)\s*[:：]?\s*https?:/i.test(snippet);
+        const titleFromLine =
+          snippet && snippet.length >= 6 && !snippet.startsWith('http') && !isRawUrlField
+            ? snippet.slice(0, 56)
+            : `${item.docTitle} · ${item.platform}`;
+        saveSource({
+          project: writeTarget,
+          urlOrPath: item.url,
+          title: titleFromLine,
+          summary: `从项目文档《${item.docRel}》自动发现并留底：${snippet || item.url}`,
+          tags: ['自动扫描', item.platform],
+          segments: [
+            {
+              heading: `来源文档：${item.docTitle}`,
+              content: snippet || `发现于 ${item.docRel}，后续 AI 读到这条链接时会自动补充详细要点。`,
+            },
+          ],
+          metadata: {
+            discoveredFrom: item.docRel,
+            scannedAt: new Date().toISOString(),
+            isPlaceholder: true,
+            ...(item.sourceMtime ? { sourceMtime: item.sourceMtime } : {}),
+          },
+          updatedAt: item.sourceMtime || null,
+          mergeSegments: false,
+        });
+      }
       addedLinks += 1;
     }
 

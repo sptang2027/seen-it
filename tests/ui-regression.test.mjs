@@ -99,11 +99,14 @@ const injected = window.__APP_HTML__.replace("<head>", "<head>" + csp);
 function buildDetail(sourceId) {
   const s = window.__LOG__.sources.find((x) => x.sourceId === sourceId) || window.__LOG__.sources[0];
   if (!s) return { found: false, source: null, segments: [], archiveMarkdown: "", timeline: null };
+  const timeline = s.timeline || (s.category === "video" ? {
+    totalSec: null, durationKnown: false, watchedIntervals: [], missingIntervals: [], coveredSec: 0, coverageRatio: 0, segments: []
+  } : null);
   return {
     found: true,
     projectKey: s.projectKey,
     source: s,
-    timeline: s.timeline,
+    timeline,
     segments: [
       { heading: "开场要点", content: "展示已覆盖区间与缺口计算。", startSec: s.timeline ? 0 : null, endSec: s.timeline ? 60 : null },
       { heading: "补充片段", content: "避免重复抓取整段视频节省 Token。", startSec: s.timeline ? 120 : null, endSec: s.timeline ? 160 : null }
@@ -378,11 +381,13 @@ with sync_playwright() as p:
                 page.screenshot(path=os.path.join(shots_dir, "apollo-light.png"))
 
             # Verify custom theme dropdown persists via app_set_preferences
-            for tid, label in [("mint", "薄荷鼠尾草画报"), ("sky", "加州晴空机柜"), ("host", "跟随宿主主题")]:
+            for tid, label in [("mint", "薄荷鼠尾草画报"), ("sky", "加州晴空机柜"), ("host", "跟随系统")]:
                 frame.locator("#themeBtn").click()
                 frame.locator(f".dd-option[data-theme-id='{tid}']").click()
                 page.wait_for_timeout(100)
                 assert frame.locator("html").get_attribute("data-theme") == tid
+                if tid == "host":
+                    assert frame.locator("#themeBtnLabel").inner_text() == "跟随系统"
                 saved_theme = page.evaluate("() => window.__LOG__.prefs.theme")
                 assert saved_theme == tid, f"theme {tid} not persisted: {saved_theme}"
                 if shots_dir and tid == "mint":
@@ -450,6 +455,7 @@ with sync_playwright() as p:
             page.keyboard.press("Enter")
             page.wait_for_timeout(120)
             assert "记忆测试条目 #2" in frame.locator(".detail-title").inner_text(), "Enter on focused 2nd card should select it"
+            assert "已归档摘要" in frame.locator(".detail-pane").inner_text(), "video without watched progress should display refined empty timeline hint"
 
             # Test inline edit + save tags
             frame.get_by_role("button", name="编辑", exact=True).click()

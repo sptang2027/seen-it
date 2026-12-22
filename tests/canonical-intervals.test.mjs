@@ -187,3 +187,34 @@ test('diffUnwatchedIntervals handles reuse_memory, inspect_missing_only, and fet
   assert.deepEqual(clamped.requestedRange, { startSec: 0, endSec: 120 });
   assert.equal(clamped.recommendation, 'reuse_memory');
 });
+
+test('canonicalizeSource handles weibo posts and detects local image paths', () => {
+  const wbDesktop = canonicalizeSource('https://weibo.com/1234567890/AbC123def?refer_flag=1001');
+  const wbMobile = canonicalizeSource('https://m.weibo.cn/detail/AbC123def');
+  assert.equal(wbDesktop.platform, 'weibo');
+  assert.equal(wbDesktop.sourceId, 'weibo:AbC123def');
+  assert.equal(wbDesktop.canonicalUrl, 'https://weibo.com/detail/AbC123def');
+  assert.equal(wbMobile.sourceId, wbDesktop.sourceId);
+
+  // Nested detail/status paths must extract the real post ID, never literal "detail"/"status"
+  const wbNested = canonicalizeSource('https://weibo.com/2/detail/5375544398184996');
+  assert.equal(wbNested.platform, 'weibo');
+  assert.equal(wbNested.sourceId, 'weibo:5375544398184996');
+
+  // Profile pages must NOT collide onto weibo:profile
+  const wbProfA = canonicalizeSource('https://weibo.com/1234567890/profile');
+  const wbProfB = canonicalizeSource('https://weibo.com/9876543210/profile');
+  assert.equal(wbProfA.platform, 'web');
+  assert.notEqual(wbProfA.sourceId, wbProfB.sourceId);
+
+  const img = canonicalizeSource('/tmp/retro-style-ref.png');
+  assert.equal(img.platform, 'local');
+  assert.equal(img.isImage, true);
+  assert.equal(img.isVideo, false);
+
+  const heic = canonicalizeSource('/tmp/photo.HEIC');
+  assert.equal(heic.isImage, true);
+
+  const md = canonicalizeSource('/tmp/notes.md');
+  assert.equal(md.isImage, false);
+});

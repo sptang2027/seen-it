@@ -52,18 +52,18 @@ window.__LOG__ = {
   externalRequests: [],
   prefs: { theme: "apollo", lang: "zh", tourCompleted: true, updatedAt: null },
   projects: [
-    { projectKey: "proj-alpha-1111aaaa", label: "proj-alpha", sourceCount: 10, segmentCount: 14, videoCount: 2, webCount: 4, docCount: 4, lastUpdatedAt: "2026-12-22T01:00:00.000Z", isBlindBox: false },
-    { projectKey: "proj-beta-2222bbbb", label: "proj-beta", sourceCount: 1, segmentCount: 1, videoCount: 0, webCount: 1, docCount: 0, lastUpdatedAt: "2026-12-20T01:00:00.000Z", isBlindBox: false }
+    { projectKey: "proj-alpha-1111aaaa", label: "proj-alpha", sourceCount: 10, segmentCount: 14, videoCount: 2, webCount: 3, imageCount: 1, docCount: 4, lastUpdatedAt: "2026-12-22T01:00:00.000Z", isBlindBox: false },
+    { projectKey: "proj-beta-2222bbbb", label: "proj-beta", sourceCount: 1, segmentCount: 1, videoCount: 0, webCount: 1, imageCount: 0, docCount: 0, lastUpdatedAt: "2026-12-20T01:00:00.000Z", isBlindBox: false }
   ],
   sources: Array.from({ length: 10 }, (_, i) => ({
-    sourceId: i === 0 ? "bilibili:BV1demo00001" : (i === 1 ? "youtube:ytDemo00002" : "local:doc" + i),
+    sourceId: i === 0 ? "bilibili:BV1demo00001" : (i === 1 ? "youtube:ytDemo00002" : (i === 9 ? "local:imgref09" : "local:doc" + i)),
     projectKey: "proj-alpha-1111aaaa",
-    platform: i === 0 ? "bilibili" : (i === 1 ? "youtube" : (i % 2 === 0 ? "local" : "web")),
-    canonicalUrl: i === 0 ? "https://www.bilibili.com/video/BV1demo00001" : (i === 1 ? "https://www.youtube.com/watch?v=ytDemo00002" : (i === 2 ? "file:///tmp/demo-%ZZ-legacy.md" : "file:///tmp/demo-" + i + ".md")),
+    platform: i === 0 ? "bilibili" : (i === 1 ? "youtube" : (i === 9 ? "local" : (i % 2 === 0 ? "local" : "web"))),
+    canonicalUrl: i === 0 ? "https://www.bilibili.com/video/BV1demo00001" : (i === 1 ? "https://www.youtube.com/watch?v=ytDemo00002" : (i === 9 ? "file:///tmp/retro-ref.png" : (i === 2 ? "file:///tmp/demo-%ZZ-legacy.md" : "file:///tmp/demo-" + i + ".md"))),
     title: i === 0 ? "阿波罗控制台演示视频（双缺口）" : ("记忆测试条目 #" + (i + 1) + " · 复古未来归档与去重验证"),
     summary: "**默认自动路由**，用于测试长列表滚动稳定性、悬停零抖动、编辑标签与视频时间轴覆盖条渲染。编号 " + (i + 1),
     tags: i === 0 ? ["视频", "去重"] : ["测试", "归档"],
-    category: i <= 1 ? "video" : (i % 2 === 0 ? "doc" : "web"),
+    category: i <= 1 ? "video" : (i === 9 ? "image" : (i % 2 === 0 ? "doc" : "web")),
     segmentCount: 2,
     updatedAt: "2026-12-22T01:00:00.000Z",
     timeline: i === 0 ? {
@@ -116,7 +116,7 @@ function buildDetail(sourceId) {
 }
 
 function buildSnapshot() {
-  const counts = { all: window.__LOG__.sources.length, video: 0, web: 0, doc: 0 };
+  const counts = { all: window.__LOG__.sources.length, video: 0, web: 0, image: 0, doc: 0 };
   window.__LOG__.sources.forEach((s) => { counts[s.category] = (counts[s.category] || 0) + 1; });
   return {
     projects: window.__LOG__.projects,
@@ -203,7 +203,7 @@ window.addEventListener("message", (ev) => {
       sc = { projects: window.__LOG__.projects, preferences: window.__LOG__.prefs };
     } else if (name === "app_list_sources") {
       let list = window.__LOG__.sources;
-      const counts = { all: list.length, video: 0, web: 0, doc: 0 };
+      const counts = { all: list.length, video: 0, web: 0, image: 0, doc: 0 };
       list.forEach((s) => { counts[s.category] = (counts[s.category] || 0) + 1; });
       if (args.category && args.category !== "all") list = list.filter((s) => s.category === args.category);
       if (args.query) {

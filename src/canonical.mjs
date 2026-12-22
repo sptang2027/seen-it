@@ -134,6 +134,34 @@ function extractRequestedTime(urlObj) {
   return extractHashTime(urlObj.hash);
 }
 
+const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|avif|bmp|heic|heif|tiff?)$/i;
+
+/**
+ * Determine whether a local file path or URL pathname points to an image file.
+ * Query parameters (e.g. `?cover=a.jpg`) are ignored so normal web pages are not misclassified.
+ */
+export function isImagePathOrUrl(input) {
+  if (typeof input !== 'string' || !input.trim()) return false;
+  const trimmed = input.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      return IMAGE_EXT_RE.test(parsed.pathname);
+    } catch {
+      return false;
+    }
+  }
+  if (/^file:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      return IMAGE_EXT_RE.test(parsed.pathname);
+    } catch {
+      return false;
+    }
+  }
+  return IMAGE_EXT_RE.test(trimmed);
+}
+
 function canonicalizeLocalPath(input) {
   let filePath = input;
   let requestedTimeSec = null;
@@ -150,6 +178,7 @@ function canonicalizeLocalPath(input) {
 
   const resolved = path.resolve(filePath);
   const platformId = sha256Short(resolved);
+  const isImage = IMAGE_EXT_RE.test(resolved);
   return {
     sourceId: `local:${platformId}`,
     platform: 'local',
@@ -157,6 +186,7 @@ function canonicalizeLocalPath(input) {
     canonicalUrl: pathToFileURL(resolved).href,
     requestedTimeSec,
     isVideo: false,
+    isImage,
     localPath: resolved,
   };
 }
@@ -325,6 +355,76 @@ function matchXTwitter(urlObj) {
   };
 }
 
+const WEIBO_RESERVED_SEGMENTS = new Set([
+  'detail',
+  'status',
+  'statuses',
+  'profile',
+  'photos',
+  'photo',
+  'fans',
+  'follow',
+  'following',
+  'followers',
+  'home',
+  'article',
+  'articles',
+  'ttarticle',
+  'video',
+  'videos',
+  'search',
+  'hot',
+  'fav',
+  'favorites',
+  'message',
+  'messages',
+  'chat',
+  'dm',
+  'setting',
+  'settings',
+  'u',
+  'p',
+]);
+
+function matchWeibo(urlObj) {
+  const host = normalizeHost(urlObj.hostname);
+  if (
+    host !== 'weibo.com' &&
+    host !== 'www.weibo.com' &&
+    host !== 'm.weibo.cn' &&
+    host !== 'weibo.cn' &&
+    host !== 'www.weibo.cn'
+  ) {
+    return null;
+  }
+
+  let postId = null;
+  const detailMatch = urlObj.pathname.match(/^\/(?:(?:\d+)\/)?(?:detail|status)\/([0-9A-Za-z]+)\/?$/i);
+  if (detailMatch) {
+    postId = detailMatch[1];
+  } else {
+    const uidPostMatch = urlObj.pathname.match(/^\/(\d+)\/([0-9A-Za-z]{6,})\/?$/);
+    if (uidPostMatch && !WEIBO_RESERVED_SEGMENTS.has(uidPostMatch[2].toLowerCase())) {
+      postId = uidPostMatch[2];
+    }
+  }
+  if (!postId) return null;
+
+  return {
+    sourceId: `weibo:${postId}`,
+    platform: 'weibo',
+    platformId: postId,
+    canonicalUrl: `https://weibo.com/detail/${postId}`,
+    requestedTimeSec: extractRequestedTime(urlObj),
+    isVideo: false,
+  };
+}
+
+export function canonicalizeGenericWebUrl(input) {
+  const urlObj = new URL(input);
+  return canonicalizeGenericWeb(urlObj);
+}
+
 function canonicalizeGenericWeb(urlObj) {
   const protocol = urlObj.protocol.toLowerCase();
   const hostname = normalizeHost(urlObj.hostname);
@@ -401,6 +501,7 @@ export function canonicalizeSource(input) {
     matchXiaohongshu(urlObj) ||
     matchDouyin(urlObj) ||
     matchXTwitter(urlObj) ||
+    matchWeibo(urlObj) ||
     canonicalizeGenericWeb(urlObj)
   );
 }

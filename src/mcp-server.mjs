@@ -139,7 +139,7 @@ export const TOOL_DEFINITIONS = [
         limit: { type: 'integer', minimum: 1, maximum: 100, default: 10, description: 'Max results (返回上限)' },
         platform: {
           type: 'string',
-          description: 'Optional platform filter: youtube / bilibili / xiaohongshu / douyin / web / local',
+          description: 'Optional platform filter: youtube / bilibili / xiaohongshu / douyin / x / weibo / web / local',
         },
         includeOtherProjects: {
           type: 'boolean',
@@ -231,7 +231,7 @@ export const TOOL_DEFINITIONS = [
         query: { type: 'string', description: 'Optional initial search query (可选初始搜索词)' },
         category: {
           type: 'string',
-          enum: ['all', 'video', 'web', 'doc'],
+          enum: ['all', 'video', 'web', 'image', 'doc'],
           description: 'Optional initial category filter (可选初始分类筛选)',
         },
         sourceId: { type: 'string', description: 'Optional initial selected sourceId (可选初始选中条目 ID)' },
@@ -260,7 +260,7 @@ export const TOOL_DEFINITIONS = [
         query: { type: 'string', description: 'Optional search query' },
         category: {
           type: 'string',
-          enum: ['all', 'video', 'web', 'doc'],
+          enum: ['all', 'video', 'web', 'image', 'doc'],
           default: 'all',
         },
         limit: { type: 'integer', minimum: 1, maximum: 500, default: 100 },
@@ -512,7 +512,7 @@ function buildBoardSnapshot(store, args = {}) {
 
   const query = typeof args.query === 'string' ? args.query.trim() : '';
   const category =
-    typeof args.category === 'string' && ['all', 'video', 'web', 'doc'].includes(args.category)
+    typeof args.category === 'string' && ['all', 'video', 'web', 'image', 'doc'].includes(args.category)
       ? args.category
       : 'all';
 
@@ -523,7 +523,7 @@ function buildBoardSnapshot(store, args = {}) {
         query,
         category,
         mode: 'empty',
-        counts: { all: 0, video: 0, web: 0, doc: 0 },
+        counts: { all: 0, video: 0, web: 0, image: 0, doc: 0 },
         sources: [],
       };
 
@@ -787,7 +787,7 @@ function dispatchTool(store, name, args, options = {}) {
     case 'open_memory_board': {
       const payload = buildBoardSnapshot(store, args);
       const countSummary = payload.activeProject
-        ? `已打开 Seen It 面板：当前项目 ${payload.activeProject}，共 ${payload.counts.all} 条记录（视频 ${payload.counts.video} / 网页 ${payload.counts.web} / 文档 ${payload.counts.doc}）。`
+        ? `已打开 Seen It 面板：当前项目 ${payload.activeProject}，共 ${payload.counts.all} 条记录（视频 ${payload.counts.video} / 网页 ${payload.counts.web} / 图片 ${payload.counts.image || 0} / 文档 ${payload.counts.doc}）。`
         : '已打开 Seen It 面板：当前暂无归档项目，可在面板内点击「功能自检」体验真实写入与查重。';
       return { payload, summaryText: countSummary };
     }

@@ -1052,3 +1052,196 @@ test('public URLs share read-only across projects while private local files and 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('image reference cards stay project-isolated, weibo shares cross-project, and hook recalls reference image prompts', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'media-mem-img-ref-'));
+  const store = createMediaMemoryStore({ baseDir: tmpDir });
+  const hookPath = path.join(REPO_ROOT, 'hooks', 'pre-invocation.mjs');
+  try {
+    const projA = 'proj-img-a';
+    const projB = 'proj-img-b';
+    const imgPath = path.join(tmpDir, 'retro-palette-ref.jpg');
+    fs.writeFileSync(imgPath, 'fake-img');
+
+    store.saveSource({
+      project: projA,
+      urlOrPath: imgPath,
+      title: '复古未来主义橙青配色参考图',
+      summary: '高明度中世纪胶印橙青撞色，带 CRT 斜角电视外壳。',
+      tags: ['复古未来', '配色参考'],
+      segments: [{ heading: '视觉要点', content: '橙青撞色 + 纸张微噪点 + 1960s 花字。' }],
+    });
+
+    store.saveSource({
+      project: projA,
+      urlOrPath: 'https://weibo.com/1234567890/XyZ98765',
+      title: '复古未来主义海报微博',
+      summary: '微博设计参考帖',
+      tags: ['复古未来'],
+      segments: [{ heading: '要点', content: '太空时代几何排版。' }],
+    });
+
+    const boardA = store.listSourcesForBoard({ project: projA, category: 'image' });
+    assert.equal(boardA.counts.image, 1);
+    assert.equal(boardA.sources.length, 1);
+    assert.equal(boardA.sources[0].category, 'image');
+    assert.equal(boardA.sources[0].metadata.localMediaType, 'image');
+
+    const projects = store.listProjects().projects;
+    const metaA = projects.find((p) => p.label === projA || p.projectKey.startsWith('proj-img-a-'));
+    assert.equal(metaA.imageCount, 1);
+
+    // Local reference images must NOT leak across projects
+    const crossImg = store.checkSource({
+      project: projB,
+      urlOrPath: imgPath,
+      includeOtherProjects: true,
+      trackStats: false,
+    });
+    assert.equal(crossImg.exists, false);
+
+    // Weibo posts ARE eligible for read-only cross-project reuse
+    const crossWb = store.checkSource({
+      project: projB,
+      urlOrPath: 'https://m.weibo.cn/detail/XyZ98765',
+      includeOtherProjects: true,
+      trackStats: false,
+    });
+    assert.equal(crossWb.exists, true);
+    assert.equal(crossWb.crossProject, true);
+
+    // Non-post weibo pages (e.g. DM/profile) must NOT share cross-project
+    const wbDmUrl = 'https://weibo.com/messages/private-dm';
+    store.saveSource({
+      project: projA,
+      urlOrPath: wbDmUrl,
+      title: '私信页面',
+      summary: '私有内容',
+    });
+    const crossDm = store.checkSource({
+      project: projB,
+      urlOrPath: wbDmUrl,
+      includeOtherProjects: true,
+      trackStats: false,
+    });
+    assert.equal(crossDm.exists, false);
+
+    // Web page with `.jpg` in query string must stay in `web`, not `image`
+    store.saveSource({
+      project: projA,
+      urlOrPath: 'https://example.com/article?cover=demo.jpg',
+      title: '带封面参数的普通网页',
+      summary: '不是图片文件',
+    });
+    const boardWeb = store.listSourcesForBoard({ project: projA, category: 'web' });
+    assert.equal(boardWeb.sources.some((s) => s.title === '带封面参数的普通网页'), true);
+
+    // Explicit metadata.shareable === false blocks cross-project sharing (checkSource + LIKE + FTS5 search)
+    store.saveSource({
+      project: projA,
+      urlOrPath: 'https://weibo.com/1234567890/PrivatePost1',
+      title: '仅自己可见微博',
+      summary: '机密参考 PRIVATE_WB_TOKEN',
+      metadata: { shareable: false },
+      segments: [{ heading: '机密', content: '机密参考 PRIVATE_WB_TOKEN' }],
+    });
+    const crossPrivWb = store.checkSource({
+      project: projB,
+      urlOrPath: 'https://m.weibo.cn/detail/PrivatePost1',
+      includeOtherProjects: true,
+      trackStats: false,
+    });
+    assert.equal(crossPrivWb.exists, false);
+    const crossLikeSearch = store.search({
+      project: projB,
+      query: '机密',
+      includeOtherProjects: true,
+      trackStats: false,
+    });
+    assert.equal(crossLikeSearch.results.length, 0);
+    const crossFtsSearch = store.search({
+      project: projB,
+      query: 'PRIVATE_WB_TOKEN',
+      includeOtherProjects: true,
+      trackStats: false,
+    });
+    assert.equal(crossFtsSearch.results.length, 0);
+
+    // Backward compatibility: older weibo entries saved under generic web:* still hit checkSource, getSegments & saveSource
+    const legacyUrl = 'https://weibo.com/1234567890/LegacyPost9';
+    const legacyId = 'web:' + (await import('node:crypto')).createHash('sha256').update(legacyUrl).digest('hex').slice(0, 16);
+    const dbFile = path.join(tmpDir, projects.find((p) => p.label === projA || p.projectKey.startsWith('proj-img-a-')).projectKey, 'index.sqlite');
+    const rawDb = new DatabaseSync(dbFile);
+    try {
+      rawDb.prepare(`
+        INSERT INTO sources (
+          source_id, project_key, platform, platform_id, canonical_url,
+          title, summary, tags_json, duration_sec, watched_json,
+          archive_path, metadata_json, created_at, updated_at
+        ) VALUES (?, ?, 'web', ?, ?, '历史微博记录', '旧版 web:* 归档', '[]', NULL, '[]', 'legacy.md', '{}', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')
+      `).run(legacyId, metaA.projectKey, legacyId.slice(4), legacyUrl);
+      rawDb.prepare(`
+        INSERT INTO segments (
+          segment_id, source_id, heading, content, start_sec, end_sec, tags_json, kind, updated_at
+        ) VALUES (?, ?, '旧切片', '历史微博正文', NULL, NULL, '[]', 'note', '2026-12-01T00:00:00.000Z')
+      `).run(`${legacyId}:0`, legacyId);
+    } finally {
+      rawDb.close();
+    }
+    const legacyHit = store.checkSource({ project: projA, urlOrPath: legacyUrl, trackStats: false });
+    assert.equal(legacyHit.exists, true);
+    assert.equal(legacyHit.source.title, '历史微博记录');
+    assert.equal(legacyHit.segmentCount, 1);
+
+    const legacySegs = store.getSegments({ project: projA, urlOrPath: legacyUrl });
+    assert.equal(legacySegs.found, true);
+    assert.equal(legacySegs.segments.length, 1);
+
+    const legacyUpdated = store.saveSource({
+      project: projA,
+      urlOrPath: legacyUrl,
+      title: '历史微博记录（已更新）',
+      summary: '原地更新不产生重复条',
+    });
+    assert.equal(legacyUpdated.source.sourceId, legacyId);
+    assert.equal(legacyUpdated.segmentCount, 1);
+
+    // MCP tools/list category enums must include 'image'
+    const listResp = await handleJsonRpcMessage(store, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
+    const tools = listResp.result.tools;
+    const openTool = tools.find((t) => t.name === 'open_memory_board');
+    const listTool = tools.find((t) => t.name === 'app_list_sources');
+    assert.equal(openTool.inputSchema.properties.category.enum.includes('image'), true);
+    assert.equal(listTool.inputSchema.properties.category.enum.includes('image'), true);
+
+    // PreInvocation hook catches natural Chinese phrasing about fed/uploaded reference images
+    const hookOut = execFileSync(process.execPath, [hookPath], {
+      input: JSON.stringify({
+        invocationNum: 0,
+        workspacePaths: [projA],
+        lastUserInput: '之前我给你喂了很多参考图，帮我整理复古未来主义的美学标准。',
+      }),
+      env: { ...process.env, MEDIA_MEMORY_HOME: tmpDir },
+      encoding: 'utf8',
+    });
+    const parsed = JSON.parse(hookOut);
+    assert.equal(Array.isArray(parsed.injectSteps), true);
+    assert.equal(parsed.injectSteps.length, 1);
+    assert.match(parsed.injectSteps[0].systemMessage.systemMessage, /参考图/);
+
+    // Hook must NOT falsely fire on non-recall questions merely mentioning "视觉参考"
+    const hookNeg = execFileSync(process.execPath, [hookPath], {
+      input: JSON.stringify({
+        invocationNum: 0,
+        workspacePaths: [projA],
+        lastUserInput: '什么时候需要视觉参考？',
+      }),
+      env: { ...process.env, MEDIA_MEMORY_HOME: tmpDir },
+      encoding: 'utf8',
+    });
+    assert.deepEqual(JSON.parse(hookNeg), {});
+  } finally {
+    store.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

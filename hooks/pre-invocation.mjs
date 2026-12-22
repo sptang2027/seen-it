@@ -4,7 +4,7 @@ import { formatSeconds } from '../src/canonical.mjs';
 
 const URL_REGEX = /https?:\/\/[^\s<>"'()[\]{}，。！？；：）]+/gi;
 const RECALL_INTENT_RE =
-  /(?:之前|上次|上回|以前|曾经|早前|早些|昨天|前天|前几天|上周|刚才|刚刚|记得|还记得|什么时候).{0,12}(?:看过|读过|发过|存过|记过|找过|聊过|提过|给过|转过|收藏|截过)|(?:看过|读过|发过|存过|发给你|收藏).{0,8}(?:那个|那条|那篇|那张|什么|哪个|哪些)?(?:视频|链接|推文|文章|文档|资料|教程|网页|笔记|图片|截图|照片|文件)|\b(?:earlier|previously|yesterday|last\s+time|remember|watched|read|saved)\b.{0,24}\b(?:video|link|article|doc|tutorial|post|screenshot|image|file|pdf)\b/i;
+  /(?:之前|上次|上回|以前|曾经|早前|早些|昨天|前天|前几天|上周|刚才|刚刚|记得|还记得).{0,16}(?:看过|读过|发过|存过|记过|找过|聊过|提过|给过|喂过|喂了|传过|上传过|上传了|转过|收藏|截过)|(?:看过|读过|发过|存过|喂过|喂了|给过|上传过|上传了|发给你|收藏).{0,10}(?:那个|那条|那篇|那张|什么|哪个|哪些|很多|这张)?(?:视频|链接|推文|微博|文章|文档|资料|教程|网页|笔记|图片|参考图|风格图|截图|照片|文件)|\b(?:earlier|previously|yesterday|last\s+time|remember|watched|read|saved|uploaded|shared)\b.{0,24}\b(?:video|link|article|doc|tutorial|post|screenshot|image|reference|file|pdf)\b/i;
 const CROSS_PROJECT_RE =
   /(?:别的项目|其他项目|另一个项目|另外的项目|跨项目|之前那个项目|other\s+projects?|another\s+project|across\s+projects?)/i;
 const CROSS_PROJECT_RECALL_RE =
@@ -187,7 +187,7 @@ function main(rawInput) {
       ? `可能相关：\n${matchedTitles.join('\n')}\n请先调用 memory_get_segments 或 memory_search 核实后再回答。`
       : wantsCrossProject
         ? '请先静默调用 memory_search（传入 includeOtherProjects: true）跨项目只读查找公开视频或链接后再回答（不要读取其他项目本地私密文档）。'
-        : '请先静默调用 memory_search（或 memory_list_sources）在当前项目记忆库中检索相关视频/链接/文档后再回答。';
+        : '请先静默调用 memory_search（或 memory_list_sources）在当前项目记忆库中检索相关视频/链接/参考图/文档后再回答。';
 
     return {
       injectSteps: [

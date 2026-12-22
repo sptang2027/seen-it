@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { canonicalizeSource, formatSeconds } from './canonical.mjs';
+import { canonicalizeGenericWebUrl, canonicalizeSource, formatSeconds, isImagePathOrUrl } from './canonical.mjs';
 import { diffUnwatchedIntervals, mergeIntervals } from './intervals.mjs';
 
 const DEFAULT_BASE_DIR = path.join(os.homedir(), '.local', 'share', 'media-memory-mcp');
@@ -42,7 +42,7 @@ const SCAN_SKIP_DIRS = new Set([
 ]);
 const SCAN_VIDEO_EXTS = new Set(['.mp4', '.mov', '.mkv', '.webm', '.m4v']);
 const SCAN_PDF_EXTS = new Set(['.pdf']);
-const SCAN_MEDIA_HOST_RE = /(?:^|\.)(?:youtube\.com|youtu\.be|bilibili\.com|b23\.tv|xiaohongshu\.com|xhslink\.cn|douyin\.com|iesdouyin\.com|x\.com|twitter\.com|t\.co|vimeo\.com|tiktok\.com|loom\.com|mp\.weixin\.qq\.com|zhihu\.com|juejin\.cn|medium\.com|substack\.com|arxiv\.org|feishu\.cn|larkoffice\.com)$/i;
+const SCAN_MEDIA_HOST_RE = /(?:^|\.)(?:youtube\.com|youtu\.be|bilibili\.com|b23\.tv|xiaohongshu\.com|xhslink\.cn|douyin\.com|iesdouyin\.com|x\.com|twitter\.com|t\.co|weibo\.com|weibo\.cn|vimeo\.com|tiktok\.com|loom\.com|mp\.weixin\.qq\.com|zhihu\.com|juejin\.cn|medium\.com|substack\.com|arxiv\.org|feishu\.cn|larkoffice\.com)$/i;
 const SCAN_URL_RE = /https?:\/\/[^\s<>"')\]`\\，。！？；：）]+/gi;
 const GITHUB_RESERVED_OWNERS = new Set([
   'about', 'account', 'advisories', 'apps', 'collections', 'contact', 'customer-stories',
@@ -116,6 +116,13 @@ export function classifySourceCategory(source) {
     return 'video';
   }
   if (
+    source.metadata?.localMediaType === 'image' ||
+    source.platform === 'image' ||
+    isImagePathOrUrl(source.canonicalUrl)
+  ) {
+    return 'image';
+  }
+  if (
     source.platform === 'local' ||
     source.platform === 'doc'
   ) {
@@ -127,6 +134,7 @@ export function classifySourceCategory(source) {
 const IPV4_LITERAL_RE = /^\d+(?:\.\d+){3}$/;
 const PUBLIC_SHAREABLE_HOST_RE =
   /(?:^|\.)(?:youtube\.com|youtu\.be|bilibili\.com|b23\.tv|xiaohongshu\.com|xhslink\.cn|douyin\.com|iesdouyin\.com|x\.com|twitter\.com|t\.co|vimeo\.com|tiktok\.com|loom\.com|mp\.weixin\.qq\.com|zhihu\.com|juejin\.cn|medium\.com|substack\.com|arxiv\.org|github\.com)$/i;
+const PUBLIC_WEIBO_POST_URL_RE = /^https:\/\/weibo\.com\/detail\/[0-9A-Za-z]+$/i;
 
 function isPublicShareableUrl(url) {
   if (typeof url !== 'string' || !/^https?:\/\//i.test(url.trim())) return false;
@@ -164,8 +172,13 @@ export function isPublicShareableSource(sourceOrCanonical) {
   if (platform === 'local' || platform === 'doc') return false;
   if (sourceOrCanonical.metadata?.archivedFromDoc === true) return false;
   if (sourceOrCanonical.metadata?.isPlaceholder === true) return false;
+  if (sourceOrCanonical.metadata?.shareable === false) return false;
+  if (sourceOrCanonical.metadata?.private === true) return false;
   if (sourceOrCanonical.archivedFromDoc === true) return false;
   if (sourceOrCanonical.isPlaceholder === true) return false;
+  if (platform === 'weibo') {
+    return PUBLIC_WEIBO_POST_URL_RE.test(String(sourceOrCanonical.canonicalUrl || ''));
+  }
   return isPublicShareableUrl(sourceOrCanonical.canonicalUrl);
 }
 
@@ -1087,6 +1100,20 @@ export function createMediaMemoryStore(options = {}) {
     return total;
   }
 
+  function findSourceRowWithLegacyWeibo(db, canonical, rawUrlOrPath) {
+    if (!db || !canonical) return null;
+    let row = db.prepare('SELECT * FROM sources WHERE source_id = ?').get(canonical.sourceId);
+    if (!row && canonical.platform === 'weibo' && /^https?:\/\//i.test(String(rawUrlOrPath || '').trim())) {
+      try {
+        const legacyWeb = canonicalizeGenericWebUrl(String(rawUrlOrPath).trim());
+        row = db.prepare('SELECT * FROM sources WHERE source_id = ?').get(legacyWeb.sourceId);
+      } catch {
+        // Ignore malformed fallback
+      }
+    }
+    return row || null;
+  }
+
   function checkSource({
     project,
     urlOrPath,
@@ -1119,9 +1146,7 @@ export function createMediaMemoryStore(options = {}) {
       };
     };
 
-    const row = db
-      ? db.prepare('SELECT * FROM sources WHERE source_id = ?').get(canonical.sourceId)
-      : null;
+    const row = findSourceRowWithLegacyWeibo(db, canonical, urlOrPath);
     const localSource = row ? mapSourceRow(row) : null;
     const localIsPlaceholder = Boolean(localSource?.metadata?.isPlaceholder);
 
@@ -1190,7 +1215,7 @@ export function createMediaMemoryStore(options = {}) {
     const source = localSource;
     const countRow = db
       .prepare('SELECT COUNT(*) AS cnt FROM segments WHERE source_id = ?')
-      .get(canonical.sourceId);
+      .get(source.sourceId);
     const segmentCount = Number(countRow?.cnt || 0);
     const resolvedDuration = effectiveDuration ?? source.durationSec;
 
@@ -1258,10 +1283,12 @@ export function createMediaMemoryStore(options = {}) {
       }
     }
 
-    const existingRow = db
-      .prepare('SELECT * FROM sources WHERE source_id = ?')
-      .get(canonical.sourceId);
+    const existingRow = findSourceRowWithLegacyWeibo(db, canonical, urlOrPath);
     const existing = mapSourceRow(existingRow);
+    const effectiveSourceId = existing?.sourceId || canonical.sourceId;
+    const effectivePlatform = existing?.platform || canonical.platform;
+    const effectivePlatformId = existing?.platformId || canonical.platformId;
+    const effectiveCanonicalUrl = existing?.canonicalUrl || canonical.canonicalUrl;
 
     const nextTitle =
       typeof title === 'string'
@@ -1286,6 +1313,9 @@ export function createMediaMemoryStore(options = {}) {
       ...(existing?.metadata || {}),
       ...(metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata : {}),
     };
+    if (canonical.isImage && !nextMetadata.localMediaType) {
+      nextMetadata.localMediaType = 'image';
+    }
     // Clear placeholder flag once a real save provides non-placeholder content
     if (existing?.metadata?.isPlaceholder && !(metadata && metadata.isPlaceholder === true)) {
       delete nextMetadata.isPlaceholder;
@@ -1293,7 +1323,7 @@ export function createMediaMemoryStore(options = {}) {
 
     const archiveFile = assertInsideDir(
       archivesDir,
-      path.join(archivesDir, safeArchiveFilename(canonical.sourceId))
+      path.join(archivesDir, safeArchiveFilename(effectiveSourceId))
     );
 
     const createdAt = existing?.createdAt || effectiveUpdatedAt;
@@ -1318,11 +1348,11 @@ export function createMediaMemoryStore(options = {}) {
           metadata_json = excluded.metadata_json,
           updated_at = excluded.updated_at
       `).run(
-        canonical.sourceId,
+        effectiveSourceId,
         projectKey,
-        canonical.platform,
-        canonical.platformId,
-        canonical.canonicalUrl,
+        effectivePlatform,
+        effectivePlatformId,
+        effectiveCanonicalUrl,
         nextTitle,
         nextSummary,
         JSON.stringify(nextTags),
@@ -1336,7 +1366,7 @@ export function createMediaMemoryStore(options = {}) {
 
       if (Array.isArray(segments)) {
         if (!mergeSegments) {
-          db.prepare('DELETE FROM segments WHERE source_id = ?').run(canonical.sourceId);
+          db.prepare('DELETE FROM segments WHERE source_id = ?').run(effectiveSourceId);
         }
         const upsertSeg = db.prepare(`
           INSERT INTO segments (
@@ -1353,7 +1383,7 @@ export function createMediaMemoryStore(options = {}) {
             updated_at = excluded.updated_at
         `);
         segments.forEach((rawSeg, idx) => {
-          const seg = normalizeSegmentInput(canonical.sourceId, rawSeg, idx, now);
+          const seg = normalizeSegmentInput(effectiveSourceId, rawSeg, idx, now);
           upsertSeg.run(
             seg.segmentId,
             seg.sourceId,
@@ -1377,11 +1407,11 @@ export function createMediaMemoryStore(options = {}) {
             start_sec ASC,
             rowid ASC
         `)
-        .all(canonical.sourceId);
+        .all(effectiveSourceId);
       const finalSegments = finalSegRows.map(mapSegmentRow);
 
       // Rebuild FTS5 entries for this source so title/tag updates are always consistent
-      db.prepare('DELETE FROM segments_fts WHERE source_id = ?').run(canonical.sourceId);
+      db.prepare('DELETE FROM segments_fts WHERE source_id = ?').run(effectiveSourceId);
       const insertFts = db.prepare(`
         INSERT INTO segments_fts (source_id, segment_id, title, heading, content, tags)
         VALUES (?, ?, ?, ?, ?, ?)
@@ -1391,7 +1421,7 @@ export function createMediaMemoryStore(options = {}) {
         for (const seg of finalSegments) {
           const mergedTags = uniqueStrings([...nextTags, ...seg.tags]).join(' ');
           insertFts.run(
-            canonical.sourceId,
+            effectiveSourceId,
             seg.segmentId,
             nextTitle,
             seg.heading,
@@ -1401,7 +1431,7 @@ export function createMediaMemoryStore(options = {}) {
         }
       } else if (nextTitle || nextSummary || sourceTagsText) {
         insertFts.run(
-          canonical.sourceId,
+          effectiveSourceId,
           '',
           nextTitle,
           '',
@@ -1414,11 +1444,11 @@ export function createMediaMemoryStore(options = {}) {
       inTx = false;
 
       const sourceRecord = {
-        sourceId: canonical.sourceId,
+        sourceId: effectiveSourceId,
         projectKey,
-        platform: canonical.platform,
-        platformId: canonical.platformId,
-        canonicalUrl: canonical.canonicalUrl,
+        platform: effectivePlatform,
+        platformId: effectivePlatformId,
+        canonicalUrl: effectiveCanonicalUrl,
         title: nextTitle,
         summary: nextSummary,
         tags: nextTags,
@@ -1556,6 +1586,7 @@ export function createMediaMemoryStore(options = {}) {
             kind: row.kind || 'summary',
             isPlaceholder: Boolean(meta?.isPlaceholder),
             archivedFromDoc: Boolean(meta?.archivedFromDoc),
+            metadata: meta,
             score,
           };
         });
@@ -1648,6 +1679,7 @@ export function createMediaMemoryStore(options = {}) {
               kind: row.kind || 'summary',
               isPlaceholder: Boolean(meta?.isPlaceholder),
               archivedFromDoc: Boolean(meta?.archivedFromDoc),
+              metadata: meta,
               score,
             };
           });
@@ -1688,7 +1720,7 @@ export function createMediaMemoryStore(options = {}) {
   }
 
   function stripInternalSearchMeta(items) {
-    return items.map(({ isPlaceholder: _ignoredPh, archivedFromDoc: _ignoredDoc, ...rest }) => rest);
+    return items.map(({ isPlaceholder: _ignoredPh, archivedFromDoc: _ignoredDoc, metadata: _ignoredMeta, ...rest }) => rest);
   }
 
   function search({
@@ -1762,8 +1794,10 @@ export function createMediaMemoryStore(options = {}) {
 
   function getSegments({ project, urlOrPath = null, sourceId = null, startSec = null, endSec = null }) {
     let targetSourceId = typeof sourceId === 'string' && sourceId.trim() ? sourceId.trim() : null;
+    let parsedCanonical = null;
     if (!targetSourceId && urlOrPath) {
-      targetSourceId = canonicalizeSource(urlOrPath).sourceId;
+      parsedCanonical = canonicalizeSource(urlOrPath);
+      targetSourceId = parsedCanonical.sourceId;
     }
     if (!targetSourceId) {
       throw new TypeError('Either urlOrPath or sourceId is required');
@@ -1774,10 +1808,13 @@ export function createMediaMemoryStore(options = {}) {
       return { projectKey, found: false, source: null, segments: [] };
     }
 
-    const sourceRow = db.prepare('SELECT * FROM sources WHERE source_id = ?').get(targetSourceId);
+    const sourceRow = parsedCanonical
+      ? findSourceRowWithLegacyWeibo(db, parsedCanonical, urlOrPath)
+      : db.prepare('SELECT * FROM sources WHERE source_id = ?').get(targetSourceId);
     if (!sourceRow) {
       return { projectKey, found: false, source: null, segments: [] };
     }
+    targetSourceId = sourceRow.source_id;
 
     const rows = db
       .prepare(`
@@ -1937,23 +1974,26 @@ export function createMediaMemoryStore(options = {}) {
           .get();
         segRow = db.prepare('SELECT COUNT(*) AS segment_count FROM segments').get();
         allSourceRows = db
-          .prepare('SELECT platform, duration_sec, watched_json, metadata_json FROM sources')
+          .prepare('SELECT platform, canonical_url, duration_sec, watched_json, metadata_json FROM sources')
           .all();
       } catch {
         continue;
       }
       let videoCount = 0;
       let webCount = 0;
+      let imageCount = 0;
       let docCount = 0;
       for (const sr of allSourceRows) {
         const cat = classifySourceCategory({
           platform: sr.platform,
+          canonicalUrl: sr.canonical_url,
           durationSec: sr.duration_sec !== null ? Number(sr.duration_sec) : null,
           watchedIntervals: safeJsonParse(sr.watched_json, []),
           metadata: safeJsonParse(sr.metadata_json, {}),
         });
         if (cat === 'video') videoCount += 1;
         else if (cat === 'web') webCount += 1;
+        else if (cat === 'image') imageCount += 1;
         else docCount += 1;
       }
       projects.push({
@@ -1964,6 +2004,7 @@ export function createMediaMemoryStore(options = {}) {
         segmentCount: Number(segRow?.segment_count || 0),
         videoCount,
         webCount,
+        imageCount,
         docCount,
         lastUpdatedAt: summaryRow?.last_updated_at || null,
         isBlindBox: projectKey === normalizeProjectKey(BLINDBOX_PROJECT),
@@ -1982,7 +2023,7 @@ export function createMediaMemoryStore(options = {}) {
   function listSourcesForBoard({ project, query = '', category = 'all', limit = 100 }) {
     const maxLimit = Math.max(1, Math.min(500, Number.isInteger(limit) ? limit : 100));
     const normalizedCategory =
-      typeof category === 'string' && ['all', 'video', 'web', 'doc'].includes(category)
+      typeof category === 'string' && ['all', 'video', 'web', 'image', 'doc'].includes(category)
         ? category
         : 'all';
     const trimmedQuery = typeof query === 'string' ? query.trim() : '';
@@ -1994,7 +2035,7 @@ export function createMediaMemoryStore(options = {}) {
         query: trimmedQuery,
         category: normalizedCategory,
         mode: 'empty',
-        counts: { all: 0, video: 0, web: 0, doc: 0 },
+        counts: { all: 0, video: 0, web: 0, image: 0, doc: 0 },
         sources: [],
       };
     }
@@ -2006,7 +2047,7 @@ export function createMediaMemoryStore(options = {}) {
       timeline: classifySourceCategory(src) === 'video' ? buildSourceTimeline(src) : null,
     }));
 
-    const counts = { all: enrichedAll.length, video: 0, web: 0, doc: 0 };
+    const counts = { all: enrichedAll.length, video: 0, web: 0, image: 0, doc: 0 };
     for (const item of enrichedAll) {
       counts[item.category] += 1;
     }

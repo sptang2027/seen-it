@@ -1664,6 +1664,7 @@
           <button type="button" class="cat-chip is-active" data-cat="all" role="tab" aria-selected="true">全部 <span class="cat-count" data-count="all">0</span></button>
           <button type="button" class="cat-chip" data-cat="video" role="tab" aria-selected="false">视频 <span class="cat-count" data-count="video">0</span></button>
           <button type="button" class="cat-chip" data-cat="web" role="tab" aria-selected="false">网页 <span class="cat-count" data-count="web">0</span></button>
+          <button type="button" class="cat-chip" data-cat="image" role="tab" aria-selected="false">图片 <span class="cat-count" data-count="image">0</span></button>
           <button type="button" class="cat-chip" data-cat="doc" role="tab" aria-selected="false">文档 <span class="cat-count" data-count="doc">0</span></button>
         </div>
         <span class="status-chip" id="isolationChip">仅限当前项目</span>
@@ -1827,6 +1828,7 @@
           catAll: '全部',
           catVideo: '视频',
           catWeb: '网页',
+          catImage: '图片',
           catDoc: '文档',
           isolated: '仅限当前项目',
           isolatedEmpty: '按项目分开存放',
@@ -1842,6 +1844,8 @@
           emptyVideoCta: '查看示例视频',
           emptyWebTitle: '暂无网页记忆',
           emptyWebDesc: '在对话中发送网页或社交帖子链接后，自动整理要点并归档。',
+          emptyImageTitle: '暂无参考图记忆',
+          emptyImageDesc: '在对话中发来视觉风格、配色、构图或锁脸参考图后，自动记录文字要点卡片（跳过报错与调试截图）。',
           emptyDocTitle: '暂无文档记忆',
           emptyDocDesc: 'AI 读取本地 Markdown 手册或长文档后，自动按章节索引归档。',
           detailEmptyTitle: '选择一条记忆查看详情',
@@ -1920,12 +1924,14 @@
             local: '本地文档',
             web: '网页',
             x: 'X 推文',
+            weibo: '微博',
             github: 'GitHub',
             bilibili: 'B站',
             youtube: 'YouTube',
             xiaohongshu: '小红书',
             douyin: '抖音',
             video: '视频',
+            image: '参考图',
             doc: '文档',
             record: '记录',
           },
@@ -2027,6 +2033,7 @@
           catAll: 'All',
           catVideo: 'Video',
           catWeb: 'Web',
+          catImage: 'Images',
           catDoc: 'Docs',
           isolated: 'Project-isolated',
           isolatedEmpty: 'Isolated per project',
@@ -2042,6 +2049,8 @@
           emptyVideoCta: 'Try a demo video',
           emptyWebTitle: 'No web links archived',
           emptyWebDesc: 'Share web pages or posts in chat — concise takeaways are saved here automatically.',
+          emptyImageTitle: 'No reference images archived',
+          emptyImageDesc: 'Share visual style, palette, layout, or face-lock reference images in chat — lightweight text cards are saved automatically (debug/error screenshots are skipped).',
           emptyDocTitle: 'No local docs archived',
           emptyDocDesc: 'When AI reads a local Markdown guide or long doc, sections are indexed here.',
           detailEmptyTitle: 'Select a memory to inspect',
@@ -2120,12 +2129,14 @@
             local: 'Local Doc',
             web: 'Web',
             x: 'X Post',
+            weibo: 'Weibo',
             github: 'GitHub',
             bilibili: 'Bilibili',
             youtube: 'YouTube',
             xiaohongshu: 'RedNote',
             douyin: 'Douyin',
             video: 'Video',
+            image: 'Image',
             doc: 'Doc',
             record: 'Item',
           },
@@ -2198,6 +2209,7 @@
 
       function platformLabel(raw, category) {
         const map = (I18N[state.lang] || I18N.zh).platforms;
+        if (category === 'image') return map.image;
         if (raw && map[raw]) return map[raw];
         if (category === 'video') return map.video;
         if (category === 'web') return map.web;
@@ -2242,7 +2254,7 @@
         projects: [],
         activeProject: null,
         sources: [],
-        counts: { all: 0, video: 0, web: 0, doc: 0 },
+        counts: { all: 0, video: 0, web: 0, image: 0, doc: 0 },
         stats: { hits: 0, avoidedCount: 0, avoidedVideoSec: 0, estimatedTokensSaved: 0 },
         totalStats: { hits: 0, avoidedCount: 0, avoidedVideoSec: 0, estimatedTokensSaved: 0 },
         searchMode: 'list',
@@ -2451,7 +2463,7 @@
         if (statLabels[2]) statLabels[2].textContent = tr('videoSaved');
         if (statLabels[3]) statLabels[3].textContent = tr('estSaved');
 
-        const catKeys = { all: 'catAll', video: 'catVideo', web: 'catWeb', doc: 'catDoc' };
+        const catKeys = { all: 'catAll', video: 'catVideo', web: 'catWeb', image: 'catImage', doc: 'catDoc' };
         el.categoryChips.querySelectorAll('.cat-chip').forEach((btn) => {
           const cat = btn.getAttribute('data-cat');
           const countEl = btn.querySelector('.cat-count');
@@ -2816,7 +2828,7 @@
 
       function renderCounts() {
         renderStats();
-        ['all', 'video', 'web', 'doc'].forEach((cat) => {
+        ['all', 'video', 'web', 'image', 'doc'].forEach((cat) => {
           const badge = el.categoryChips.querySelector(`[data-count="${cat}"]`);
           if (badge) badge.textContent = String(state.counts[cat] || 0);
         });
@@ -2890,6 +2902,9 @@
           } else if (state.category === 'web') {
             title = tr('emptyWebTitle');
             msg = tr('emptyWebDesc');
+          } else if (state.category === 'image') {
+            title = tr('emptyImageTitle');
+            msg = tr('emptyImageDesc');
           } else if (state.category === 'doc') {
             title = tr('emptyDocTitle');
             msg = tr('emptyDocDesc');
@@ -3142,7 +3157,7 @@
         }
         if (snapshot.stats) state.stats = snapshot.stats;
         if (snapshot.totalStats) state.totalStats = snapshot.totalStats;
-        state.counts = snapshot.counts || { all: 0, video: 0, web: 0, doc: 0 };
+        state.counts = snapshot.counts || { all: 0, video: 0, web: 0, image: 0, doc: 0 };
         state.searchMode = snapshot.searchMode || 'list';
         state.sources = Array.isArray(snapshot.sources) ? snapshot.sources : [];
         if (snapshot.preferences) {
@@ -3214,7 +3229,7 @@
       async function reloadSources(preferredSourceId = null) {
         if (!state.activeProject) {
           state.sources = [];
-          state.counts = { all: 0, video: 0, web: 0, doc: 0 };
+          state.counts = { all: 0, video: 0, web: 0, image: 0, doc: 0 };
           state.searchMode = 'empty';
           state.selectedId = null;
           state.detail = null;
@@ -3234,7 +3249,7 @@
           });
           if (reqSeq !== state.listReqSeq || state.activeProject !== reqProject) return false;
           state.sources = Array.isArray(data.sources) ? data.sources : [];
-          state.counts = data.counts || { all: 0, video: 0, web: 0, doc: 0 };
+          state.counts = data.counts || { all: 0, video: 0, web: 0, image: 0, doc: 0 };
           if (data.stats) state.stats = data.stats;
           if (data.totalStats) state.totalStats = data.totalStats;
           state.searchMode = data.mode || 'list';

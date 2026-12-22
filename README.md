@@ -15,9 +15,9 @@
 </div>
 
 <p align="center">
-  <img src="./docs/screenshots/theme-apollo.png" alt="Seen It — 阿波罗控制台主题预览（含红绿双缺口视频进度条）" width="100%" />
+  <img src="./docs/screenshots/theme-sky.png" alt="Seen It — 加州晴空机柜主题预览（含红绿双缺口视频进度条）" width="100%" />
   <br />
-  <sub><em>默认「阿波罗控制台」主题实景预览：顶部实时统计省下的 Token 与视频时长，右侧双缺口进度条一眼看清已看（绿）与待补读（红）区间。</em></sub>
+  <sub><em>默认展示「加州晴空机柜」主题实景预览：顶部实时统计省下的 Token 与视频时长，右侧双缺口进度条一眼看清已看与待补读区间（右上角 <code>中 / EN</code> 一键切换中英文）。</em></sub>
 </p>
 
 ---
@@ -87,20 +87,20 @@
 
 > 以下截图均使用纯虚构演示数据生成，不含任何个人项目信息。
 
-### 1. 阿波罗控制台（Apollo Console）
+### 1. 加州晴空机柜（Sky Cabinet · English UI）
+象牙白纸感 + 晴空蓝与复古橙强调色，同时展示面板内置的原生英文界面（右上角 `中 / EN` 一键切换）。
+
+![Seen It 加州晴空机柜主题与英文界面](./docs/screenshots/theme-sky.png)
+
+### 2. 阿波罗控制台（Apollo Console）
 暖银灰外壳 + 浓郁芥末黄顶栏 + 深色示波器详情区，高对比度呈现红绿双缺口视频覆盖条。
 
 ![Seen It 阿波罗控制台主题](./docs/screenshots/theme-apollo.png)
 
-### 2. 薄荷鼠尾草画报（Mint Sage）
+### 3. 薄荷鼠尾草画报（Mint Sage）
 奶油纸底色 + 鼠尾草青主色 + 珊瑚朱红强调色，适合长时间阅读摘要与分段切片。
 
 ![Seen It 薄荷鼠尾草画报主题](./docs/screenshots/theme-mint.png)
-
-### 3. 加州晴空机柜（Sky Cabinet · English UI）
-象牙白纸感 + 晴空蓝与复古橙强调色，同时展示面板内置的原生英文界面（右上角 `中 / EN` 一键切换）。
-
-![Seen It 加州晴空机柜主题与英文界面](./docs/screenshots/theme-sky.png)
 
 > 面板同时内置第 4 套 **跟随系统（Follow System）** 主题，自动适配宿主界面的深浅色风格。
 
@@ -264,7 +264,3 @@ npm run eval    # 运行离线黄金评测集（6 项指标均达成 100%）
 ## 许可证
 
 [MIT](./LICENSE)
-
----
-
-如果 **Seen It** 帮到你了，愿意顺手给本仓库点个 Star 吗？（不点也没事，直接忽略就行）

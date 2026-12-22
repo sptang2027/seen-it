@@ -187,7 +187,3 @@ npm run eval    # Offline golden eval suite (all 6 metrics at 100%)
 ## License
 
 [MIT](./LICENSE)
-
----
-
-If **Seen It** saved you tokens or time, would you mind dropping a Star on this repo? (Totally optional — feel free to ignore!)

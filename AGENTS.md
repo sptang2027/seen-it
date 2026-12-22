@@ -1,6 +1,6 @@
 # AGENTS.md — Seen It (`media-memory-mcp`)
 
-本仓库 **Seen It (`media-memory-mcp`)** 是零外部 npm 运行时依赖、纯 Node.js 22+ ESM 的本地媒体记忆 MCP 服务与 Antigravity 原生可视化插件（MIT 协议）。
+本仓库 **Seen It (`media-memory-mcp`)**（[`sptang2027/seen-it`](https://github.com/sptang2027/seen-it)）是零外部 npm 运行时依赖、纯 Node.js 22+ ESM 的本地媒体记忆 MCP 服务与 Antigravity 原生可视化插件（MIT 协议）。
 
 ## 开发与校验
 

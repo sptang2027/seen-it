@@ -4,6 +4,14 @@
   "description": "Seen It：零外部依赖、项目隔离的本地音视频与图文防重读 MCP 服务与 Antigravity 原生插件（SQLite FTS5 + Markdown 归档 + 一键扫描旧链接）",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sptang2027/seen-it.git"
+  },
+  "homepage": "https://github.com/sptang2027/seen-it#readme",
+  "bugs": {
+    "url": "https://github.com/sptang2027/seen-it/issues"
+  },
   "bin": {
     "media-memory-mcp": "./src/cli.mjs"
   },
@@ -28,6 +36,7 @@
     "hooks.json",
     "LICENSE",
     "README.md",
+    "README_EN.md",
     "AGENTS.md"
   ],
   "scripts": {

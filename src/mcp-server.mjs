@@ -687,8 +687,8 @@ function compareSemver(a, b) {
 
 async function checkLatestRelease() {
   const currentVersion = SERVER_INFO.version;
-  const repoUrl = 'https://github.com/sptang2026/media-memory-mcp';
-  const apiUrl = 'https://api.github.com/repos/sptang2026/media-memory-mcp/releases/latest';
+  const repoUrl = 'https://github.com/sptang2027/seen-it';
+  const apiUrl = 'https://api.github.com/repos/sptang2027/seen-it/releases/latest';
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 5000);
   try {
@@ -851,7 +851,7 @@ function dispatchTool(store, name, args, options = {}) {
           currentVersion: SERVER_INFO.version,
           latestVersion: SERVER_INFO.version,
           hasUpdate: false,
-          repoUrl: 'https://github.com/sptang2026/media-memory-mcp',
+          repoUrl: 'https://github.com/sptang2027/seen-it',
           notes: '',
         },
       };
@@ -1004,7 +1004,7 @@ export async function handleJsonRpcMessageAsync(store, message, options = {}) {
               currentVersion: SERVER_INFO.version,
               latestVersion: SERVER_INFO.version,
               hasUpdate: false,
-              repoUrl: 'https://github.com/sptang2026/media-memory-mcp',
+              repoUrl: 'https://github.com/sptang2027/seen-it',
               notes: '',
             })
           );

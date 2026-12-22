@@ -255,7 +255,7 @@ window.addEventListener("message", (ev) => {
     } else if (name === "app_pick_folder") {
       sc = { supported: true, cancelled: false, path: "/tmp/picked-from-finder", label: "picked-from-finder", projectKey: "picked-from-finder-5555eeee" };
     } else if (name === "app_check_update") {
-      sc = { status: "no_release", currentVersion: "0.3.0", latestVersion: "0.3.0", hasUpdate: false, repoUrl: "https://github.com/sptang2026/media-memory-mcp", notes: "" };
+      sc = { status: "no_release", currentVersion: "0.3.0", latestVersion: "0.3.0", hasUpdate: false, repoUrl: "https://github.com/sptang2027/seen-it", notes: "" };
     } else if (name === "app_open_local_file") {
       sc = { opened: true, filePath: "/tmp/demo-2.md", reveal: Boolean(args.reveal) };
     }

@@ -557,8 +557,8 @@ test('scanProjectLinks discovers media links, short-links, PDFs, and custom dot-
     fs.writeFileSync(
       ghDoc,
       [
-        'Clean repo: https://github.com/sptang2026/media-memory-mcp?tab=readme-ov-file',
-        'Issue noise: https://github.com/sptang2026/media-memory-mcp/issues/12',
+        'Clean repo: https://github.com/sptang2027/seen-it?tab=readme-ov-file',
+        'Issue noise: https://github.com/sptang2027/seen-it/issues/12',
         'Pricing page: https://github.com/pricing/plans',
       ].join('\n'),
       'utf8'
@@ -568,7 +568,7 @@ test('scanProjectLinks discovers media links, short-links, PDFs, and custom dot-
     const ghOn = store.scanProjectLinks({ project: wsB, includeVideos: false, includePdfs: false, includeGithub: true });
     assert.equal(ghOn.discoveredGithub, 1);
     assert.equal(ghOn.addedGithub, 1);
-    const ghHit = store.checkSource({ project: wsB, urlOrPath: 'https://github.com/sptang2026/media-memory-mcp', trackStats: false });
+    const ghHit = store.checkSource({ project: wsB, urlOrPath: 'https://github.com/sptang2027/seen-it', trackStats: false });
     assert.equal(ghHit.exists, true);
 
     // Per-entry date headings override today's file mtime
@@ -742,7 +742,7 @@ test('JSON-RPC batch executes real async app_check_update/app_pick_folder and re
       currentVersion: '0.3.0',
       latestVersion: '0.4.0',
       hasUpdate: true,
-      repoUrl: 'https://github.com/sptang2026/media-memory-mcp',
+      repoUrl: 'https://github.com/sptang2027/seen-it',
       notes: 'Batch async test',
     }),
     openFileFn: async () => {
@@ -813,7 +813,7 @@ test('public URLs share read-only across projects while private local files and 
     const projAKey = normalizeProjectKey(projA);
     const projBKey = normalizeProjectKey(projB);
     const videoUrl = 'https://www.bilibili.com/video/BV1crossShare99';
-    const githubUrl = 'https://github.com/sptang2026/media-memory-mcp';
+    const githubUrl = 'https://github.com/sptang2027/seen-it';
     const placeholderUrl = 'https://www.youtube.com/watch?v=crossPh001';
 
     store.saveSource({

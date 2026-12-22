@@ -21,7 +21,7 @@ test('normalizeProjectKey handles paths, git slugs, and prevents collisions', ()
   assert.equal(k1, k2);
   assert.match(k1, /^[a-z0-9-]+-[0-9a-f]{8}$/);
 
-  const s1 = normalizeProjectKey('sptang2026/agy-plus');
+  const s1 = normalizeProjectKey('sptang2027/agy-plus');
   const s2 = normalizeProjectKey('other/agy-plus');
   assert.notEqual(s1, s2);
 });

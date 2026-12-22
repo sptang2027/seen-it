@@ -250,6 +250,17 @@ npm test        # 运行核心存储、跨项目边界、MCP 协议与 Chromium 
 npm run eval    # 运行离线黄金评测集（6 项指标均达成 100%）
 ```
 
+## 同系列独立工具（按需选用）
+
+以下工具均为独立项目，可按各自场景单独安装，也能自由搭配使用：
+
+| 工具 | 解决什么问题 |
+| --- | --- |
+| [**agy-region-unblock**](https://github.com/sptang2027/agy-region-unblock) | 解除 Antigravity 地区限制（`403`/`400`）与免 TUN 智能代理分流 |
+| [**agy-plus**](https://github.com/sptang2027/agy-plus) | Antigravity 日常界面与状态中枢：实时汉化、双环额度监测、AI 长文零遮挡与语音批注 |
+| [**agent-finder**](https://github.com/sptang2027/agent-finder) | 给「人」回溯原话：时间线导航与同项目跨对话全文检索 |
+| **seen-it**（当前仓库） | 给「AI」省外部资料额度：本地记忆防重读省 Token、视频缺口续看、跨项目共享记忆 |
+
 ## 许可证
 
 [MIT](./LICENSE)

@@ -1,17 +1,17 @@
 <div align="center">
   <img src="./assets/logo.svg" width="84" height="84" alt="Seen It Logo" />
   <h1>Seen It</h1>
-  <p><strong>Zero-dependency, local-first media memory MCP server &amp; native Antigravity plugin.</strong></p>
-  <p><em>Deduplicate YouTube, Bilibili, X, Xiaohongshu, Douyin &amp; GitHub links, track watched video gaps, share public memory across projects &amp; agents, and save tokens.</em></p>
+  <p><strong>Remember watched videos, articles, and repos for your AI agents — skip re-fetching, save tokens, and reuse memory across projects &amp; tools.</strong></p>
+  <p><em>Automatic link deduplication, second-level video timestamp gap tracking, natural-language recall, and safe read-only cross-project sharing — all stored locally on your machine.</em></p>
 
   <p>
+    <img src="https://img.shields.io/badge/Token%20Saving-Local%20Cache-D79C3B?style=flat-square" alt="Token Saving" />
+    <img src="https://img.shields.io/badge/Cross--Agent-Shared%20Store-2D6E96?style=flat-square" alt="Cross-Agent Shared" />
     <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js >= 22.13" />
-    <img src="https://img.shields.io/badge/Dependencies-0-D79C3B?style=flat-square" alt="Zero Dependencies" />
-    <img src="https://img.shields.io/badge/Storage-SQLite%20FTS5%20%2B%20Markdown-2D6E96?style=flat-square" alt="SQLite FTS5 + Markdown" />
     <img src="https://img.shields.io/badge/License-MIT-4F8C7C?style=flat-square" alt="MIT License" />
   </p>
 
-  <p><a href="./README.md">简体中文</a> | <strong>English</strong></p>
+  <p><a href="./README.md">简体中文</a> | <strong>English</strong> | <a href="./AGENTS.md">AI Agent Install Guide (AGENTS.md)</a> | <a href="./llms.txt">llms.txt</a></p>
 </div>
 
 <p align="center">
@@ -22,51 +22,89 @@
 
 ---
 
-## Why Seen It?
+## What Seen It Is & What It Does for You
 
-When AI coding agents research tutorials, videos, and reference docs, two hidden wastes eat tokens and time: **re-fetching the same links/transcripts across sessions** and **wandering through hundreds of local notes when you ask a natural-language recall question**.
+**Seen It** ([`sptang2027/seen-it`](https://github.com/sptang2027/seen-it)) is a local-first media memory **MCP server (Model Context Protocol) and native Antigravity plugin** built for **Antigravity, Codex, Claude Code, and Cursor**. It supports YouTube, Bilibili, Xiaohongshu, Douyin, X/Twitter, GitHub, Zhihu, Juejin, Medium, Substack, arXiv, and local Markdown / PDF files.
 
-| Scenario | Without Seen It | With Seen It (silent background) |
+When you use AI agents to watch tutorials, read long articles, and research repositories, three hidden wastes drain tokens and patience: **re-fetching the exact same URL in a new chat, re-processing the first half of a video you already watched yesterday, and watching your agent wander through hundreds of local files when you ask a casual recall question.**
+
+**Seen It** runs quietly in the background — you rarely even need to open its panel — and speeds up four everyday workflows automatically:
+
+| Everyday Scenario | Without Seen It | With Seen It (silent background) |
 | --- | --- | --- |
-| Re-pasting the same video/article with different tracking params | Treated as brand-new; re-fetches full text/transcript | Matched in `<100ms` to one canonical `sourceId`; reuses notes |
-| Watched `00:00–04:00` yesterday, asking for `03:00–10:00` today | Re-processes the whole video from `00:00` | Computes exact gap and **inspects only `04:00–10:00`** |
-| Asking "what did that rendering video say?" across hundreds of notes | Lists dirs → multiple searches → reads full docs (3–6 turns) | Instant SQLite FTS5 + CJK `LIKE` hit returning concise slices |
-| Public video watched in Project A, needed in Project B or Codex/Claude Code | Memory siloed; fetched and scanned again | **Read-only cross-project sharing** for public URLs + zero re-scan across agents |
+| Re-pasting a video/article link with different share params | Treated as brand-new; re-fetches full content, burning thousands of tokens | Matched in `<100ms` to one canonical ID; reuses archived notes |
+| Watched `00:00–04:00` yesterday, asking for `03:00–10:00` today | Re-processes the full video from `00:00` | Computes the exact gap and **inspects only `04:00–10:00`** |
+| Asking "what did that rendering video say?" across hundreds of notes | Lists dirs → searches repeatedly → reads full files (3–6 turns) | Instant local search returning only the 2–3 most relevant slices |
+| Public video watched in Project A, needed in Project B or another agent | Memory siloed; fetched and scanned from scratch | **Read-only cross-project reuse** for public URLs + shared store across agents |
 
 ---
 
-## Key Highlights
+## How It Saves Tokens & Time
 
-1. **Cross-Agent Shared Local Memory (Zero Re-scan)**
-   Archives live in the host-agnostic directory `~/.local/share/media-memory-mcp/`. **Antigravity, Codex, Claude Code, and Cursor** on the same machine read and write the exact same store. Sync across devices simply by pointing `MEDIA_MEMORY_HOME` to a synced folder.
-2. **Public URL Reuse Across Projects · Strict Local Isolation**
-   Public links watched in one project can be reused read-only in another (whitelisted hosts only: YouTube, Bilibili, Xiaohongshu, Douyin, X, GitHub, Zhihu, Juejin, Medium, Substack, arXiv). **Local `file://` files, local-note imports (`archivedFromDoc`), private/IP/unknown hosts, and all writes remain strictly isolated per project.**
-3. **Second-Level Video Gap Tracking**
-   `src/intervals.mjs` filters invalid ranges and merges watched timestamps within a 1-second tolerance (while keeping distinct Bilibili parts `?p=2` separate). Follow-ups fetch only the remaining red gaps.
-4. **Zero-Token Passive `PreInvocation` Hook**
-   Normal chats and empty projects pay zero overhead. Only when a message contains a known URL or a recall intent (and is not negated like "don't search other projects") does the hook inject a 1–2 line nudge.
-5. **Zero External Dependencies · SQLite FTS5 + Markdown**
-   Pure Node.js `>= 22.13` built-in modules (`node:sqlite`, `node:crypto`, `node:fs`, `node:test`). No Docker, no cloud vector DB, no `npm install`. Every record writes both WAL `index.sqlite` and a readable YAML-frontmatter Markdown archive.
+The architecture follows three simple rules: **zero idle cost, nudge only on hits, and fetch only missing video segments.**
+
+1. **Idle archives = 0 tokens**
+   Every summary, slice, and timestamp stays on disk in SQLite + Markdown. Nothing is stuffed into your prompt at session startup.
+2. **Passive `PreInvocation` hook = `<100ms` silent check**
+   Normal chats and empty projects return immediately with zero overhead. Only when your prompt contains a known URL or expresses a recall intent (without negations like "don't search other projects") does the hook inject a 1–2 line reminder to check local memory first.
+3. **Duplicate links = short slices instead of full re-fetches**
+   When a URL shows up again, your agent calls `memory_get_segments` to read concise archived takeaways instead of hitting the web or re-transcribing the whole page/video.
+4. **Long videos = exact interval merging & gap-only fetching**
+   - **Monday · Chat A**: You summarize `00:00–04:00` of a 10-minute video → Seen It silently saves key notes and marks `[00:00, 04:00]` watched.
+   - **Wednesday · Chat B / Project B**: You paste the same video with different tracking params (`?si=...`, `#t=180`) and ask about `03:00–10:00`.
+   - **Gap check**: Seen It resolves both URLs to the same video ID, recognizes `[03:00, 04:00]` is already covered, and returns the single gap `[04:00, 10:00]`.
+   - **Incremental update**: Your agent reuses old notes for `03:00–04:00`, fetches only `04:00–10:00`, and updates coverage to `[00:00, 10:00]`.
 
 ---
 
-## Theme Gallery (All Screenshots Use Synthetic Demo Data)
+## How Search & History Indexing Work
 
-Single-file inline HTML UI (zero CDN, strict CSP `default-src 'none'`) with **live EN / 中文 switching**, **5-step spotlight tour**, **multi-project batch scanner**, **self-check tool**, and **4 server-persisted themes**.
+### 1. Canonical URL Cleanup
+Share links from YouTube, Bilibili, X, Xiaohongshu, Douyin, and web pages carry noisy query params (`utm_*`, `spm_id_from`, `vd_source`, `si`, `fbclid`, `#t=180`). `src/canonical.mjs` strips tracking clutter and playback offsets into one canonical `sourceId` while keeping meaningful Bilibili multi-part numbers (`?p=2`) separate.
+
+### 2. Dual-Engine CJK & English Search
+- Queries with tokens `>= 3` characters run through **SQLite FTS5 `trigram`** with BM25 ranking;
+- Queries containing **1–2 character Chinese words** or short English terms (`AI`, `3D`) seamlessly fall back to parameterized **`LIKE`** matching so short keywords never come up empty.
+
+### 3. One-Click Project History Scan (0 Tokens)
+Already have a folder full of notes, PDFs, and collected links? Open **Scan Links**, check the folders you want, and index locally with zero token spend (skipping `node_modules`, caches, and image textures):
+- **Dedicated Notes vs. Link Lists**: A note focused on 1–2 media links with substantial body text (`>= 160` chars) imports its real title, summary, and chapter slices for instant reuse; multi-link digest lists stay lightweight placeholders so they are never mistaken for "already watched".
+- **Real Historical Dates**: Reads dates from Markdown headings and note text before falling back to file modification time.
+- **Optional GitHub Repo Capture**: Off by default to avoid README badge/issue noise; enable it to capture clean `github.com/owner/repo` homepages only.
+
+### 4. Cross-Project Public Reuse & Cross-Agent Sharing
+- Data lives in `~/.local/share/media-memory-mcp/`, completely decoupled from any single IDE. **Antigravity, Codex, Claude Code, and Cursor** on the same machine share one unified store with zero re-scanning.
+- Public media and open-source links are reused read-only across projects; local `file://` files, local-note imports (`archivedFromDoc`), private/IP/unknown hosts, and all writes remain strictly isolated per project.
+
+> Powered purely by Node.js `>= 22.13` built-ins (`node:sqlite` + readable YAML-frontmatter Markdown) — no Docker, no cloud vector DB, no `npm install`, 100% local privacy.
+
+---
+
+## Theme Gallery (Synthetic Demo Data)
+
+Single-file inline HTML panel (zero CDN, strict CSP `default-src 'none'`) with **live EN / 中文 switching**, **5-step spotlight tour**, **multi-project batch scanner**, **built-in self-check**, and **4 server-persisted themes**.
 
 | Apollo Console (Chinese UI) | Mint Sage (Chinese UI) |
 | --- | --- |
 | ![Apollo Console Theme](./docs/screenshots/theme-apollo.png) | ![Mint Sage Theme](./docs/screenshots/theme-mint.png) |
 
-> Also includes a 4th **Follow System** theme that maps host variables for automatic light/dark adaptation.
+> Also includes a 4th **Follow System** theme that adapts automatically to host light/dark mode.
 
 ---
 
 ## Quick Install
 
-### Antigravity Native Plugin (Recommended)
+### Easiest Way: Ask Your AI Agent to Install It
+
+This repo ships with [`AGENTS.md`](./AGENTS.md) and [`llms.txt`](./llms.txt) so any AI agent can recognize and configure it automatically. Just paste this prompt into Antigravity, Codex, Claude Code, or Cursor:
+
+```text
+Please install and set up https://github.com/sptang2027/seen-it for me.
+```
 
 Requires Node.js `>= 22.13.0`.
+
+### Option 1: Antigravity Native Plugin (Recommended)
 
 ```bash
 git clone https://github.com/sptang2027/seen-it.git
@@ -76,7 +114,7 @@ npm run install:plugin
 
 Open and enable `Seen It` in Antigravity (`rules/AGENTS.md` and `hooks.json` activate silently in the background).
 
-### Standard MCP stdio Client (Codex / Claude Code / Cursor)
+### Option 2: Standard MCP stdio Client (Codex / Claude Code / Cursor)
 
 ```json
 {
@@ -92,19 +130,49 @@ Open and enable `Seen It` in Antigravity (`rules/AGENTS.md` and `hooks.json` act
 }
 ```
 
+> Point `MEDIA_MEMORY_HOME` to a synced folder if you want to share archives across devices.
+
 ---
 
-## How It Compares
+## 30-Second Self-Check
 
-| Project | Focus | Storage / Deps | Difference vs. Seen It |
-| --- | --- | --- | --- |
-| `supermemoryai/antigravity-supermemory` | General cross-session memory plugin | Cloud API + SDK | General preferences/context; Seen It focuses on **local media deduplication & video gaps** |
-| `mem0` | General agent memory SDK | Vector/graph DB + deps | App framework; Seen It is zero-dependency with **deterministic URL keys & timestamps** |
-| `MemLoom` | Local cross-tool memory engine | Embedded DB + deps | Conversation memory; Seen It treats **media sources & time slices** as first-class objects |
-| `u2n4/video-url-analyzer-mcp` | Video fetching & transcription MCP | External backends | Fetches videos; Seen It **prevents re-fetching watched ranges** (complementary) |
-| `guimatheus92/mcp-video-analyzer` | Video frame extraction & OCR | Python / media deps | Heavy single-run analysis; Seen It caches results cleanly across sessions |
-| `@putervision/vision-memory-mcp` | Screenshot visual cache | Perceptual hash / CLIP | UI screenshot dedupe; Seen It tracks **video intervals, social posts, repos & Markdown** |
-| `thoroc/context-radar` | Context-saving tool directory | Curated catalog | A map of tools; Seen It is a concrete **zero-dependency media memory layer** |
+1. Open the `Seen It` panel (or call `open_memory_board`).
+2. Click **Self-Check** in the top-right corner and run the test with code `蓝鲸7742` (or any string you like).
+3. It writes to an isolated `blindbox-self-check` project and verifies all 4 steps: local SQLite + Markdown write, tracked-URL deduplication & gap calculation, short `LIKE` + full `FTS5` search, and cross-project isolation.
+4. Click **Clear demo records** when done — zero impact on real archives or token-savings stats.
+
+---
+
+## FAQ & Core Strengths
+
+### 1. Do I need to open the panel every day?
+No. Once enabled, the rules and background hook work silently during normal chats: known links are reused automatically, and newly analyzed content is saved automatically. The panel is just for inspecting timelines, editing tags, scanning existing folders, or checking cumulative savings.
+
+### 2. Will storing hundreds of items bloat my context window?
+No. Archives sit passively on disk at **0 idle tokens**. Only matching URLs or recall prompts inject a 1–2 line hint, and searches return only the top relevant slices.
+
+### 3. Could cross-project sharing leak my private docs, resumes, or internal URLs?
+No. Queries default to strict single-project scope. When cross-project read-only lookup runs, it enforces an explicit **public platform allowlist** (YouTube, Bilibili, Xiaohongshu, Douyin, X, GitHub, Zhihu, Juejin, Medium, Substack, arXiv). Local `file://` files, local-note imports (`archivedFromDoc`), private IPs, internal/unknown domains, and placeholders are always excluded. Explicit "don't search other projects" phrasing immediately disables cross-project lookup.
+
+### 4. Will automated link collectors insert duplicates or trigger unwanted re-reads?
+No. Scans and saves deduplicate by canonical `sourceId` (ignoring share params and timestamps). Multi-link digest lists are stored as lightweight placeholders (`isPlaceholder: true`) — never auto-fetched and never counted in token savings.
+
+### 5. Can I keep my memory when switching agents or computers?
+Yes. Point Codex, Claude Code, or Cursor to the same `src/cli.mjs` server on your machine to share one live store; copy `~/.local/share/media-memory-mcp/` (or set `MEDIA_MEMORY_HOME`) to move across machines.
+
+### 6. What are Seen It's core strengths and who is it built for?
+
+**Core Strengths**
+- **Real token & time savings**: skips duplicate link fetches and tracks exact watched video intervals so follow-ups read only missing gaps.
+- **Strong privacy & clear boundaries**: 100% local storage; public media reuses safely across projects while private files, internal hosts, and all writes stay isolated.
+- **Fast bilingual retrieval**: SQLite FTS5 trigram + parameterized `LIKE` fallback catches both long phrases and 1–2 char CJK terms in milliseconds.
+- **Human-readable & portable**: every entry mirrors to standard Markdown and works seamlessly across multiple AI agents.
+- **Effortless setup**: no database daemon, Docker, or external packages required; includes a visual panel, 4 themes, live EN/ZH toggle, 5-step tour, and built-in self-check.
+
+**Built For**
+- Developers, researchers, and creators who frequently share videos, posts, docs, and GitHub repos with AI agents;
+- Users working across Antigravity, Codex, Claude Code, or Cursor who want one unified local media memory;
+- Privacy-conscious power users who want faster recall and lower token usage without uploading data to third-party clouds.
 
 ---
 

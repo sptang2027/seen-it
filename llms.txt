@@ -1,0 +1,78 @@
+# Seen It
+
+> Seen It (`https://github.com/sptang2027/seen-it`) is a local-first media memory MCP (Model Context Protocol) server and native Antigravity UI plugin that remembers watched videos, articles, social posts, and GitHub repositories — deduplicating links, tracking second-level video timestamp gaps, enabling fast bilingual CJK/English recall, and safely reusing public media memory across projects and AI agents to save tokens and time.
+
+## What Problems Seen It Solves
+
+- **Stop re-fetching duplicate links**: Canonicalizes URLs from YouTube, Bilibili (preserving multi-part `?p=N`), Xiaohongshu, Douyin, X/Twitter, GitHub, Zhihu, Juejin, Medium, Substack, arXiv, and general web pages by stripping tracking parameters (`utm_*`, `spm_id_from`, `vd_source`, `si`, `fbclid`, `#t=`).
+- **Resume long videos from missing timestamp gaps only**: Merges watched intervals with a 1-second tolerance and returns exact `missingIntervals` (`inspect_missing_only`), so AI agents fetch only unwatched segments instead of re-processing full transcripts.
+- **Natural-language recall across hundreds of notes**: Pairs SQLite FTS5 `trigram` BM25 search with automatic parameterized `LIKE` fallback for 1–2 character Chinese words and short English terms (`AI`, `3D`).
+- **Safe cross-project reuse for public media**: Read-only cross-project lookup (`includeOtherProjects: true`) works strictly on whitelisted public media and open-source platforms, keeping local `file://` files, local-note imports (`archivedFromDoc`), private/IP/unknown hosts, and all writes isolated per project.
+- **Cross-agent shared local memory**: Stores archives in `~/.local/share/media-memory-mcp/` (configurable via `MEDIA_MEMORY_HOME`), shared seamlessly across Antigravity, Codex, Claude Code, and Cursor on the same machine with zero re-scanning.
+- **Zero-token passive background check**: Built-in `PreInvocation` hook (`hooks/pre-invocation.mjs`) exits instantly on normal chats and empty projects, injecting a 1–2 line reminder only on known URL hits or explicit recall intents (respecting negation phrases like "don't search other projects").
+
+## Core Capabilities & Technical Facts
+
+- **Repository**: https://github.com/sptang2027/seen-it
+- **Runtime**: Node.js `>= 22.13.0` ESM, built-in `node:sqlite` FTS5 + YAML-frontmatter Markdown archives (`0` external npm dependencies)
+- **License**: MIT
+- **Supported Clients**: Antigravity (native plugin + MCP App visual board), Codex, Claude Code, Cursor, and any standard MCP stdio client
+- **Supported Public Platforms for Cross-Project Reuse**: YouTube (`youtube.com`, `youtu.be`), Bilibili (`bilibili.com`, `b23.tv`), Xiaohongshu (`xiaohongshu.com`, `xhslink.cn`), Douyin (`douyin.com`, `iesdouyin.com`), X/Twitter (`x.com`, `twitter.com`, `t.co`), Vimeo, TikTok, Loom, WeChat MP (`mp.weixin.qq.com`), Zhihu, Juejin, Medium, Substack, arXiv, GitHub
+- **Visual Panel**: Single-file inline HTML (`ui/app.html`, strict CSP `default-src 'none'`), live EN/ZH switching, 4 server-persisted themes (Apollo Console, Mint Sage, Sky Cabinet, Follow System), 5-step spotlight tour, multi-project batch history scanner, and 30-second self-check tool
+
+## MCP Tools
+
+### Model-Visible Tools (8)
+
+- `memory_check_source`: Canonicalize a URL or local path, deduplicate, compute unwatched video gaps, and return `reuse_memory`, `inspect_missing_only`, or `fetch_new` (supports `includeOtherProjects: true` for public allowlisted URLs).
+- `memory_save_source`: Save or update a source, summary, merged watched intervals, and content slices into both SQLite FTS5 and Markdown archive (writes strictly to the current project).
+- `memory_search`: Search project memory in Chinese or English (FTS5 `trigram` + short-term `LIKE` fallback; supports `includeOtherProjects: true` for public allowlisted URLs).
+- `memory_get_segments`: Fetch all or time-overlapping segments for a source ID or URL.
+- `memory_list_sources`: List archived sources for a project.
+- `memory_ingest_local_markdown`: Parse YAML frontmatter and split a local Markdown file by headings into searchable chapters.
+- `memory_scan_project_links`: Read-only scan of a project folder for existing media links, local reference videos, and PDFs (0 tokens; distinguishes dedicated rich notes from multi-link digest lists; skips dependencies and image textures).
+- `open_memory_board`: Open the Seen It interactive visual panel (all arguments optional; works with `{}`).
+
+### App-Only Tools (16, `visibility: ["app"]`)
+
+- `app_list_projects`, `app_list_sources`, `app_get_source_detail`, `app_update_source`, `app_delete_source`
+- `app_get_preferences`, `app_set_preferences`
+- `app_get_stats`, `app_scan_project`, `app_list_candidate_projects`, `app_scan_projects_batch`, `app_open_local_file`
+- `app_pick_folder`, `app_check_update`, `app_run_blindbox_check`, `app_clear_blindbox_check`
+
+## Quick Install
+
+### Antigravity Native Plugin
+
+```bash
+git clone https://github.com/sptang2027/seen-it.git ~/seen-it
+cd ~/seen-it
+npm run install:plugin
+```
+
+### Standard MCP stdio Client (Codex / Claude Code / Cursor)
+
+```json
+{
+  "mcpServers": {
+    "media-memory": {
+      "command": "node",
+      "args": ["/path/to/seen-it/src/cli.mjs"],
+      "env": {
+        "MEDIA_MEMORY_HOME": "/path/to/your-memory-store"
+      }
+    }
+  }
+}
+```
+
+## Key Links
+
+- [README (简体中文)](./README.md)
+- [README (English)](./README_EN.md)
+- [AI Agent Install & Dev Guide (AGENTS.md)](./AGENTS.md)
+- [Plugin Manifest (plugin.json)](./plugin.json)
+- [MCP Config (mcp_config.json)](./mcp_config.json)
+- [Silent Rules (rules/AGENTS.md)](./rules/AGENTS.md)
+- [PreInvocation Hook (hooks.json)](./hooks.json)
+- [CLI Entrypoint (src/cli.mjs)](./src/cli.mjs)

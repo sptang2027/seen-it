@@ -37,7 +37,8 @@
     "LICENSE",
     "README.md",
     "README_EN.md",
-    "AGENTS.md"
+    "AGENTS.md",
+    "llms.txt"
   ],
   "scripts": {
     "check": "for f in src/*.mjs hooks/*.mjs tests/*.test.mjs evals/*.mjs scripts/*.mjs; do node --check \"$f\" || exit 1; done",
@@ -47,11 +48,21 @@
   },
   "keywords": [
     "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai-agent",
     "media-memory",
+    "video-memory",
+    "token-saving",
+    "url-deduplication",
+    "local-first",
     "sqlite",
     "fts5",
-    "video",
     "markdown",
+    "antigravity",
+    "claude-code",
+    "codex",
+    "cursor",
     "zero-dependency"
   ]
 }

@@ -1,0 +1,48 @@
+{
+  "name": "media-memory-mcp",
+  "version": "0.3.0",
+  "description": "Seen It：零外部依赖、项目隔离的本地音视频与图文防重读 MCP 服务与 Antigravity 原生插件（SQLite FTS5 + Markdown 归档 + 一键扫描旧链接）",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "media-memory-mcp": "./src/cli.mjs"
+  },
+  "exports": {
+    ".": "./src/store.mjs",
+    "./canonical": "./src/canonical.mjs",
+    "./intervals": "./src/intervals.mjs",
+    "./mcp-server": "./src/mcp-server.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "files": [
+    "src",
+    "hooks",
+    "ui",
+    "assets",
+    "rules",
+    "scripts",
+    "plugin.json",
+    "mcp_config.json",
+    "hooks.json",
+    "LICENSE",
+    "README.md",
+    "AGENTS.md"
+  ],
+  "scripts": {
+    "check": "for f in src/*.mjs hooks/*.mjs tests/*.test.mjs evals/*.mjs scripts/*.mjs; do node --check \"$f\" || exit 1; done",
+    "test": "node --test --test-timeout=15000 tests/*.test.mjs",
+    "eval": "node evals/golden.eval.mjs",
+    "install:plugin": "node scripts/install-plugin.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "media-memory",
+    "sqlite",
+    "fts5",
+    "video",
+    "markdown",
+    "zero-dependency"
+  ]
+}

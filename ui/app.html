@@ -1,0 +1,4276 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Seen It</title>
+  <style>
+    :root {
+      --font-ui: var(--font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif);
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --paper-grain: radial-gradient(rgba(30, 32, 36, 0.036) 1px, transparent 0);
+      --radius-shell: 16px;
+      --radius-card: 10px;
+      --radius-ctl: 8px;
+      --ease: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+
+      /* Default fallback: Apollo Console (rich original palette) */
+      --bg-outer: #8E8B82;
+      --bg-shell: #B5B1A6;
+      --bg-header: #D79C3B;
+      --bg-card: #EBE6D8;
+      --bg-card-active: #F4EFE0;
+      --bg-card-hover: #F1ECDE;
+      --bg-panel: #232D30;
+      --bg-panel-sub: #1A2225;
+      --bg-input: #232D30;
+      --bg-menu: #EBE6D8;
+      --bg-menu-hover: #DED8C5;
+      --bg-btn-sec: rgba(250, 244, 224, 0.56);
+      --bg-btn-sec-hover: rgba(250, 244, 224, 0.82);
+      --bg-tag: #2D6E96;
+      --bg-chip-dark: #232D30;
+      --fg-main: #23221E;
+      --fg-muted: #4C483F;
+      --fg-header: #23221E;
+      --fg-panel: #ECEFE9;
+      --fg-panel-muted: #B6C2BC;
+      --fg-input: #FAF4E0;
+      --fg-placeholder: rgba(132, 238, 178, 0.80);
+      --fg-tag: #FAF4E0;
+      --fg-chip-dark: #6CE8A4;
+      --fg-accent-ink: #FAF4E0;
+      --accent: #D46B43;
+      --accent-hover: #C15D37;
+      --accent-border: #3C3A34;
+      --highlight: #2D6E96;
+      --watched: #6CE8A4;
+      --missing: #D46B43;
+      --track-bg: #232D30;
+      --border-strong: #3C3A34;
+      --border-soft: rgba(60, 58, 52, 0.38);
+      --shadow-shell: inset 0 2px 0 rgba(255, 252, 235, 0.48), 0 12px 28px rgba(24, 24, 20, 0.28);
+      --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      --shadow-btn: 0 2px 0 #3C3A34;
+      --shadow-menu: 0 10px 26px rgba(20, 20, 16, 0.32);
+      --ok-bg: rgba(108, 232, 164, 0.18);
+      --ok-fg: #6CE8A4;
+      --err-bg: rgba(212, 107, 67, 0.24);
+      --err-fg: #FFB599;
+    }
+
+    /* ================= Theme 1: Apollo Console (Original Rich Palette) ================= */
+    html[data-theme="apollo"] {
+      --bg-outer: #8E8B82;
+      --bg-shell: #B5B1A6;
+      --bg-header: #D79C3B;
+      --bg-card: #EBE6D8;
+      --bg-card-active: #F4EFE0;
+      --bg-card-hover: #F1ECDE;
+      --bg-panel: #232D30;
+      --bg-panel-sub: #1A2225;
+      --bg-input: #232D30;
+      --bg-menu: #EBE6D8;
+      --bg-menu-hover: #DED8C5;
+      --bg-btn-sec: rgba(250, 244, 224, 0.56);
+      --bg-btn-sec-hover: rgba(250, 244, 224, 0.85);
+      --fg-ctl-sec: #23221E;
+      --border-panel: rgba(235, 230, 216, 0.28);
+      --bg-tag: #2D6E96;
+      --bg-chip-dark: #232D30;
+      --fg-main: #23221E;
+      --fg-muted: #4C483F;
+      --fg-header: #23221E;
+      --fg-panel: #ECEFE9;
+      --fg-panel-muted: #B6C2BC;
+      --fg-input: #FAF4E0;
+      --fg-placeholder: rgba(132, 238, 178, 0.80);
+      --fg-tag: #FAF4E0;
+      --fg-chip-dark: #6CE8A4;
+      --fg-accent-ink: #FAF4E0;
+      --accent: #D46B43;
+      --accent-hover: #BE5B35;
+      --accent-border: #3C3A34;
+      --highlight: #2D6E96;
+      --watched: #6CE8A4;
+      --missing: #D46B43;
+      --track-bg: #232D30;
+      --border-strong: #3C3A34;
+      --border-soft: rgba(60, 58, 52, 0.42);
+      --shadow-shell: inset 0 2px 0 rgba(255, 252, 235, 0.48), 0 12px 28px rgba(24, 24, 20, 0.28);
+      --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      --shadow-btn: 0 2px 0 #3C3A34;
+      --radius-shell: 16px;
+      --radius-card: 10px;
+      --radius-ctl: 8px;
+    }
+    html[data-theme="apollo"][data-host-theme="dark"] {
+      --bg-outer: #1E1E1B;
+      --bg-shell: #2D2C27;
+      --bg-header: #B98229;
+      --bg-card: #3A3831;
+      --bg-card-active: #444239;
+      --bg-card-hover: #403E36;
+      --bg-panel: #1C2527;
+      --bg-panel-sub: #141B1D;
+      --bg-input: #1C2527;
+      --bg-menu: #35332C;
+      --bg-menu-hover: #454239;
+      --bg-btn-sec: rgba(35, 45, 48, 0.72);
+      --bg-btn-sec-hover: rgba(35, 45, 48, 0.92);
+      --fg-ctl-sec: #FAF4E0;
+      --border-panel: rgba(215, 156, 59, 0.42);
+      --bg-tag: #2D6E96;
+      --bg-chip-dark: #1C2527;
+      --fg-main: #EBE6D8;
+      --fg-muted: #C7C0AF;
+      --fg-header: #1F1D18;
+      --fg-panel: #ECF0EB;
+      --fg-panel-muted: #B2C0BA;
+      --fg-input: #FAF4E0;
+      --fg-placeholder: rgba(132, 238, 178, 0.78);
+      --border-strong: #736B58;
+      --border-soft: rgba(215, 156, 59, 0.40);
+      --ok-bg: rgba(108, 232, 164, 0.22);
+      --ok-fg: #7EF0B1;
+      --err-bg: rgba(212, 107, 67, 0.26);
+      --err-fg: #FFC0A7;
+      --shadow-btn: 0 2px 0 #1A1916;
+      --shadow-menu: 0 12px 30px rgba(0, 0, 0, 0.56);
+    }
+
+    /* ================= Theme 2: Mint Sage Journal ================= */
+    html[data-theme="mint"] {
+      --bg-outer: #E3EDE5;
+      --bg-shell: #F6F2DF;
+      --bg-header: #4F8C7C;
+      --bg-card: #FAF6E6;
+      --bg-card-active: #FFFFFF;
+      --bg-card-hover: #F2EED8;
+      --bg-panel: #EAEFD8;
+      --bg-panel-sub: #DFE7CB;
+      --bg-input: #EFEAD2;
+      --bg-menu: #FAF6E6;
+      --bg-menu-hover: #E5EEDD;
+      --bg-btn-sec: rgba(35, 74, 66, 0.22);
+      --bg-btn-sec-hover: rgba(35, 74, 66, 0.36);
+      --fg-ctl-sec: #F6F2DF;
+      --border-panel: rgba(35, 74, 66, 0.34);
+      --bg-tag: rgba(126, 197, 169, 0.34);
+      --bg-chip-dark: rgba(35, 74, 66, 0.85);
+      --fg-main: #1D3B35;
+      --fg-muted: #456860;
+      --fg-header: #F6F2DF;
+      --fg-panel: #1D3B35;
+      --fg-panel-muted: #3F635B;
+      --fg-input: #1D3B35;
+      --fg-placeholder: rgba(29, 59, 53, 0.55);
+      --fg-tag: #234A42;
+      --fg-chip-dark: #F6F2DF;
+      --fg-accent-ink: #F6F2DF;
+      --accent: #D8573A;
+      --accent-hover: #C24A2E;
+      --accent-border: #234A42;
+      --highlight: #4F8C7C;
+      --watched: #4F8C7C;
+      --missing: #D8573A;
+      --track-bg: rgba(35, 74, 66, 0.14);
+      --border-strong: #234A42;
+      --border-soft: rgba(35, 74, 66, 0.32);
+      --shadow-shell: 0 10px 26px rgba(35, 74, 66, 0.16);
+      --shadow-card: 3px 3px 0 rgba(126, 197, 169, 0.30);
+      --shadow-btn: 0 2px 0 #234A42;
+      --radius-shell: 18px;
+      --radius-card: 12px;
+      --radius-ctl: 10px;
+      --ok-bg: rgba(79, 140, 124, 0.18);
+      --ok-fg: #234A42;
+      --err-bg: rgba(216, 87, 58, 0.16);
+      --err-fg: #A83A21;
+    }
+    html[data-theme="mint"][data-host-theme="dark"] {
+      --bg-outer: #152420;
+      --bg-shell: #1D312C;
+      --bg-header: #356358;
+      --bg-card: #243C36;
+      --bg-card-active: #2B4840;
+      --bg-card-hover: #28423B;
+      --bg-panel: #182824;
+      --bg-panel-sub: #12201C;
+      --bg-input: #172723;
+      --bg-menu: #243C36;
+      --bg-menu-hover: #305047;
+      --bg-btn-sec: rgba(246, 242, 223, 0.16);
+      --bg-btn-sec-hover: rgba(246, 242, 223, 0.26);
+      --fg-ctl-sec: #F6F2DF;
+      --border-panel: rgba(126, 197, 169, 0.34);
+      --bg-tag: rgba(126, 197, 169, 0.22);
+      --bg-chip-dark: #14221E;
+      --fg-main: #EFEBD8;
+      --fg-muted: #B6CEC5;
+      --fg-header: #F6F2DF;
+      --fg-panel: #EFEBD8;
+      --fg-panel-muted: #AFCAC0;
+      --fg-input: #F6F2DF;
+      --fg-placeholder: rgba(182, 206, 197, 0.6);
+      --fg-tag: #9DE0C5;
+      --fg-chip-dark: #9DE0C5;
+      --border-strong: #6BA996;
+      --border-soft: rgba(126, 197, 169, 0.28);
+      --shadow-card: 0 2px 0 rgba(0, 0, 0, 0.25);
+      --shadow-btn: 0 2px 0 #0F1A17;
+      --ok-bg: rgba(126, 197, 169, 0.2);
+      --ok-fg: #9DE0C5;
+      --err-bg: rgba(216, 87, 58, 0.25);
+      --err-fg: #F7A08B;
+    }
+
+    /* ================= Theme 3: Googie Sky Cabinet ================= */
+    html[data-theme="sky"] {
+      --bg-outer: #DCE9F2;
+      --bg-shell: #FAF5E8;
+      --bg-header: #2B78A9;
+      --bg-card: #FBF7EC;
+      --bg-card-active: #FFFFFF;
+      --bg-card-hover: #F2ECE0;
+      --bg-panel: #F2ECE0;
+      --bg-panel-sub: #E8E0D1;
+      --bg-input: #F4EFE0;
+      --bg-menu: #FAF5E8;
+      --bg-menu-hover: #E5EFF6;
+      --bg-btn-sec: rgba(250, 245, 232, 0.22);
+      --bg-btn-sec-hover: rgba(250, 245, 232, 0.36);
+      --fg-ctl-sec: #FAF5E8;
+      --border-panel: rgba(43, 120, 169, 0.32);
+      --bg-tag: rgba(127, 181, 216, 0.28);
+      --bg-chip-dark: rgba(28, 58, 78, 0.85);
+      --fg-main: #1C3A4E;
+      --fg-muted: #45687F;
+      --fg-header: #FAF5E8;
+      --fg-panel: #1C3A4E;
+      --fg-panel-muted: #45687F;
+      --fg-input: #1C3A4E;
+      --fg-placeholder: rgba(28, 58, 78, 0.5);
+      --fg-tag: #1C5073;
+      --fg-chip-dark: #FAF5E8;
+      --fg-accent-ink: #FAF5E8;
+      --accent: #DD4F22;
+      --accent-hover: #C24219;
+      --accent-border: #8C5123;
+      --highlight: #2B78A9;
+      --watched: #2B78A9;
+      --missing: #DD4F22;
+      --track-bg: rgba(43, 120, 169, 0.16);
+      --border-strong: #B8733B;
+      --border-soft: rgba(43, 120, 169, 0.28);
+      --shadow-shell: 0 0 0 1px #8C5123, 0 14px 32px rgba(43, 120, 169, 0.16);
+      --shadow-card: 0 3px 10px rgba(43, 120, 169, 0.08);
+      --shadow-btn: 0 2px 0 #8C5123;
+      --radius-shell: 22px;
+      --radius-card: 14px;
+      --radius-ctl: 12px;
+      --ok-bg: rgba(43, 120, 169, 0.14);
+      --ok-fg: #1C5073;
+      --err-bg: rgba(221, 79, 34, 0.14);
+      --err-fg: #A83614;
+    }
+    html[data-theme="sky"][data-host-theme="dark"] {
+      --bg-outer: #15222C;
+      --bg-shell: #1D2E3B;
+      --bg-header: #245F87;
+      --bg-card: #243847;
+      --bg-card-active: #2B4254;
+      --bg-card-hover: #283E4F;
+      --bg-panel: #172530;
+      --bg-panel-sub: #111C24;
+      --bg-input: #172530;
+      --bg-menu: #243847;
+      --bg-menu-hover: #304A5E;
+      --bg-btn-sec: rgba(250, 245, 232, 0.16);
+      --bg-btn-sec-hover: rgba(250, 245, 232, 0.28);
+      --fg-ctl-sec: #FAF5E8;
+      --border-panel: rgba(127, 181, 216, 0.30);
+      --bg-tag: rgba(127, 181, 216, 0.24);
+      --bg-chip-dark: #132029;
+      --fg-main: #F3EFE2;
+      --fg-muted: #B4C8D6;
+      --fg-header: #FAF5E8;
+      --fg-panel: #F3EFE2;
+      --fg-panel-muted: #AFC5D4;
+      --fg-input: #FAF5E8;
+      --fg-placeholder: rgba(180, 200, 214, 0.58);
+      --fg-tag: #AED3EB;
+      --fg-chip-dark: #AED3EB;
+      --border-strong: #B8733B;
+      --border-soft: rgba(127, 181, 216, 0.26);
+      --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.28);
+      --shadow-btn: 0 2px 0 #101A21;
+      --ok-bg: rgba(127, 181, 216, 0.2);
+      --ok-fg: #AED3EB;
+      --err-bg: rgba(221, 79, 34, 0.24);
+      --err-fg: #F8A488;
+    }
+
+    /* ================= Theme 4: Follow Host Theme ================= */
+    html[data-theme="host"] {
+      --bg-outer: var(--color-background-secondary, #f3f4f6);
+      --bg-shell: var(--color-background-primary, #ffffff);
+      --bg-header: var(--color-background-secondary, #f3f4f6);
+      --bg-card: var(--color-background-primary, #ffffff);
+      --bg-card-active: var(--color-background-info, #e8f1fb);
+      --bg-card-hover: var(--color-background-secondary, #f5f6f8);
+      --bg-panel: var(--color-background-secondary, #f7f8fa);
+      --bg-panel-sub: var(--color-background-tertiary, #eef0f3);
+      --bg-input: var(--color-background-primary, #ffffff);
+      --bg-menu: var(--color-background-primary, #ffffff);
+      --bg-menu-hover: var(--color-background-secondary, #f0f2f5);
+      --bg-btn-sec: var(--color-background-primary, #ffffff);
+      --bg-btn-sec-hover: var(--color-background-tertiary, #e8eaee);
+      --fg-ctl-sec: var(--color-text-primary, #1f2328);
+      --border-panel: var(--color-border-primary, #d0d7de);
+      --bg-tag: var(--color-background-info, #e8f1fb);
+      --bg-chip-dark: var(--color-background-tertiary, #e5e7eb);
+      --fg-main: var(--color-text-primary, #1f2328);
+      --fg-muted: var(--color-text-secondary, #59636e);
+      --fg-header: var(--color-text-primary, #1f2328);
+      --fg-panel: var(--color-text-primary, #1f2328);
+      --fg-panel-muted: var(--color-text-secondary, #59636e);
+      --fg-input: var(--color-text-primary, #1f2328);
+      --fg-placeholder: var(--color-text-tertiary, #8b949e);
+      --fg-tag: var(--color-text-info, #0969da);
+      --fg-chip-dark: var(--color-text-primary, #1f2328);
+      --fg-accent-ink: var(--color-text-inverse, #ffffff);
+      --accent: var(--color-text-info, #0969da);
+      --accent-hover: var(--color-text-info, #0757b3);
+      --accent-border: var(--color-border-primary, #d0d7de);
+      --highlight: var(--color-text-info, #0969da);
+      --watched: var(--color-text-success, #1a7f37);
+      --missing: var(--color-text-danger, #cf222e);
+      --track-bg: var(--color-background-tertiary, #e5e7eb);
+      --border-strong: var(--color-border-primary, #d0d7de);
+      --border-soft: var(--color-border-secondary, #e5e7eb);
+      --shadow-shell: none;
+      --shadow-card: none;
+      --shadow-btn: none;
+      --shadow-menu: 0 10px 26px rgba(0, 0, 0, 0.16);
+      --radius-shell: 12px;
+      --radius-card: 10px;
+      --radius-ctl: 8px;
+      --ok-bg: var(--color-background-success, #dafbe1);
+      --ok-fg: var(--color-text-success, #1a7f37);
+      --err-bg: var(--color-background-danger, #ffebe9);
+      --err-fg: var(--color-text-danger, #cf222e);
+    }
+    html[data-theme="host"][data-host-theme="dark"] {
+      --bg-outer: var(--color-background-secondary, #16181c);
+      --bg-shell: var(--color-background-primary, #1e2026);
+      --bg-header: var(--color-background-secondary, #16181c);
+      --bg-card: var(--color-background-primary, #1e2026);
+      --bg-card-active: var(--color-background-info, #1c2f45);
+      --bg-card-hover: var(--color-background-secondary, #252830);
+      --bg-panel: var(--color-background-secondary, #181a1f);
+      --bg-panel-sub: var(--color-background-tertiary, #121418);
+      --bg-input: var(--color-background-primary, #1e2026);
+      --bg-menu: var(--color-background-secondary, #23262d);
+      --bg-menu-hover: var(--color-background-tertiary, #2d313a);
+      --bg-btn-sec: var(--color-background-tertiary, #2a2e37);
+      --bg-btn-sec-hover: var(--color-background-secondary, #343944);
+      --fg-ctl-sec: var(--color-text-primary, #e6edf3);
+      --border-panel: var(--color-border-primary, #30363d);
+      --bg-tag: rgba(121, 192, 255, 0.22);
+      --bg-chip-dark: var(--color-background-tertiary, #2a2e37);
+      --fg-main: var(--color-text-primary, #e6edf3);
+      --fg-muted: var(--color-text-secondary, #9da7b3);
+      --fg-header: var(--color-text-primary, #e6edf3);
+      --fg-panel: var(--color-text-primary, #e6edf3);
+      --fg-panel-muted: var(--color-text-secondary, #9da7b3);
+      --fg-input: var(--color-text-primary, #e6edf3);
+      --fg-placeholder: var(--color-text-tertiary, #7d8590);
+      --fg-tag: #AED8FF;
+      --fg-chip-dark: var(--color-text-primary, #e6edf3);
+      --fg-accent-ink: #0d1117;
+      --accent: var(--color-text-info, #58a6ff);
+      --accent-hover: var(--color-text-info, #79c0ff);
+      --accent-border: var(--color-border-primary, #30363d);
+      --highlight: var(--color-text-info, #58a6ff);
+      --watched: var(--color-text-success, #3fb950);
+      --missing: var(--color-text-danger, #f85149);
+      --track-bg: var(--color-background-tertiary, #2d313a);
+      --border-strong: var(--color-border-primary, #30363d);
+      --border-soft: var(--color-border-secondary, #262a31);
+      --ok-bg: var(--color-background-success, rgba(63, 185, 80, 0.16));
+      --ok-fg: var(--color-text-success, #56d364);
+      --err-bg: var(--color-background-danger, rgba(248, 81, 73, 0.18));
+      --err-fg: var(--color-text-danger, #ff7b72);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: var(--font-ui);
+      background: var(--bg-outer);
+      color: var(--fg-main);
+      font-size: 13px;
+      line-height: 1.45;
+      overflow: hidden;
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .app-frame {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-shell);
+      background-image: var(--paper-grain);
+      background-size: 5px 5px;
+      border: 2px solid var(--border-strong);
+      border-radius: 0;
+      box-shadow: var(--shadow-shell);
+      overflow: hidden;
+    }
+    html[data-theme="host"] .app-frame {
+      background-image: none;
+      border: 1px solid var(--border-strong);
+    }
+
+    /* ============ Top Control Deck ============ */
+    .topbar {
+      flex-shrink: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--bg-header);
+      color: var(--fg-header);
+      border-bottom: 2px solid var(--border-strong);
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-shrink: 0;
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      display: block;
+    }
+    .brand-titles {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      opacity: 0.86;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    /* ============ Custom Dropdown (NO native <select>) ============ */
+    .dropdown {
+      position: relative;
+      display: inline-flex;
+      flex-shrink: 0;
+    }
+    .dropdown-trigger {
+      height: 30px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: var(--radius-ctl);
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-btn-sec);
+      color: var(--fg-ctl-sec, var(--fg-header));
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color var(--ease), border-color var(--ease);
+    }
+    .dropdown-trigger:hover { background: var(--bg-btn-sec-hover); }
+    .dropdown-trigger:focus-visible { outline: 2px solid var(--highlight); outline-offset: 1px; }
+    .dropdown-trigger .dd-label {
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dropdown-trigger .dd-caret {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+      opacity: 0.8;
+    }
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 5px);
+      right: 0;
+      min-width: 210px;
+      max-width: 300px;
+      max-height: 280px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 5px;
+      background: var(--bg-menu);
+      color: var(--fg-main);
+      border: 2px solid var(--border-strong);
+      border-radius: 10px;
+      box-shadow: var(--shadow-menu);
+      z-index: 120;
+      display: none;
+    }
+    .dropdown-menu.align-left { right: auto; left: 0; }
+    .dropdown-menu.is-open { display: block; }
+    .dd-option {
+      width: 100%;
+      min-height: 32px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--fg-main);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color var(--ease);
+    }
+    .dd-option:hover,
+    .dd-option.is-focused { background: var(--bg-menu-hover); }
+    .dd-option.is-selected {
+      background: var(--bg-tag);
+      color: var(--fg-tag);
+      border-color: var(--border-soft);
+    }
+    .dd-option-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .dd-option-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dd-option-meta {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.8;
+      flex-shrink: 0;
+    }
+    .swatch-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
+    }
+
+    /* ============ Shared Buttons (fixed height, zero hover jitter) ============ */
+    .btn {
+      height: 30px;
+      padding: 0 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border-radius: var(--radius-ctl);
+      border: 1.5px solid var(--border-strong);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color var(--ease), border-color var(--ease), opacity var(--ease);
+    }
+    .btn:focus-visible { outline: 2px solid var(--highlight); outline-offset: 1px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-accent {
+      background: var(--accent);
+      color: var(--fg-accent-ink);
+      border-color: var(--accent-border);
+      box-shadow: var(--shadow-btn);
+    }
+    .btn-accent:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-sec {
+      background: var(--bg-btn-sec);
+      color: var(--fg-ctl-sec, var(--fg-header));
+    }
+    .btn-sec:hover:not(:disabled) { background: var(--bg-btn-sec-hover); }
+    .btn-panel {
+      background: var(--bg-panel-sub);
+      color: var(--fg-panel);
+      border-color: var(--border-panel, var(--border-soft));
+    }
+    .btn-panel:hover:not(:disabled) { border-color: var(--border-strong); background: var(--bg-card-hover); color: var(--fg-main); }
+    .btn-danger {
+      background: var(--err-bg);
+      color: var(--err-fg);
+      border-color: var(--missing);
+    }
+    .btn-danger:hover:not(:disabled) { background: var(--missing); color: #FAF4E0; }
+    .btn-sm { height: 26px; padding: 0 9px; font-size: 11.5px; }
+
+    /* ============ Compact Stats Strip (context-radar inspired) ============ */
+    .stats-strip {
+      flex-shrink: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 14px;
+      padding: 6px 14px;
+      min-height: 30px;
+      background: var(--bg-card);
+      color: var(--fg-main);
+      border-bottom: 1.5px solid var(--border-soft);
+      font-size: 11.5px;
+    }
+    .stats-items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 14px;
+      min-width: 0;
+    }
+    .stat-metric {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .stat-label {
+      color: var(--fg-muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--highlight);
+    }
+    html[data-theme="apollo"][data-host-theme="dark"] .stat-val { color: #6CE8A4; }
+    html[data-theme="mint"] .stat-val { color: #234A42; }
+    html[data-theme="mint"][data-host-theme="dark"] .stat-val { color: #9DE0C5; }
+    html[data-theme="sky"][data-host-theme="dark"] .stat-val { color: #AED3EB; }
+    .stats-note {
+      font-size: 10.5px;
+      color: var(--fg-muted);
+      white-space: normal;
+      flex-shrink: 1;
+      min-width: 0;
+    }
+
+    /* ============ Filter Toolbar ============ */
+    .toolbar {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1.5px solid var(--border-soft);
+    }
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .search-box {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+    .search-input {
+      width: 100%;
+      height: 34px;
+      padding: 0 78px 0 32px;
+      border-radius: var(--radius-ctl);
+      border: 2px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--fg-input);
+      font-size: 12.5px;
+      outline: none;
+      transition: border-color var(--ease);
+    }
+    .search-input:focus { border-color: var(--highlight); }
+    .search-input::placeholder { color: var(--fg-placeholder); }
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px;
+      height: 14px;
+      color: var(--fg-placeholder);
+      pointer-events: none;
+    }
+    .search-clear-btn {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-radius: 999px;
+      background: rgba(128, 128, 128, 0.28);
+      color: var(--fg-input);
+      font-size: 13px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .search-clear-btn.is-visible { display: inline-flex; }
+    .search-clear-btn:hover { background: rgba(128, 128, 128, 0.48); }
+    .search-mode-badge {
+      position: absolute;
+      right: 34px;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 18px;
+      line-height: 18px;
+      padding: 0 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(128, 128, 128, 0.22);
+      color: var(--fg-placeholder);
+      pointer-events: none;
+      flex-shrink: 0;
+      display: none;
+    }
+    .search-mode-badge.is-visible { display: inline-flex; align-items: center; }
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .cat-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .cat-chip {
+      height: 26px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border-soft);
+      background: var(--bg-card);
+      color: var(--fg-main);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color var(--ease), border-color var(--ease), color var(--ease);
+    }
+    .cat-chip:hover { border-color: var(--border-strong); background: var(--bg-card-hover); }
+    html[data-theme="apollo"][data-host-theme="dark"] .cat-chip:not(.is-active) {
+      color: #F2EDE0;
+      border-color: rgba(235, 230, 216, 0.34);
+    }
+    .toolbar .btn-sec {
+      color: var(--fg-main);
+      background: var(--bg-card);
+    }
+    .toolbar .btn-sec:hover:not(:disabled) {
+      background: var(--bg-card-hover);
+    }
+    .cat-chip.is-active {
+      background: var(--highlight);
+      color: var(--fg-accent-ink, #FAF4E0);
+      border-color: var(--border-strong);
+    }
+    .cat-count {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.85;
+    }
+    .status-chip {
+      height: 24px;
+      padding: 0 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 6px;
+      background: var(--bg-chip-dark);
+      color: var(--fg-chip-dark);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+      border: 1px solid var(--border-soft);
+    }
+
+    /* ============ Main Split Workspace ============ */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 42%) minmax(0, 58%);
+      overflow: hidden;
+    }
+    .workspace > * { min-width: 0; }
+    .list-pane {
+      min-height: 0;
+      min-width: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      padding: 12px 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      border-right: 2px solid var(--border-strong);
+    }
+    .detail-pane {
+      min-height: 0;
+      min-width: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      background: var(--bg-panel);
+      color: var(--fg-panel);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ============ Cards (strict zero hover jitter) ============ */
+    .mem-card {
+      padding: 11px 12px;
+      background: var(--bg-card);
+      color: var(--fg-main);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+      transition: background-color var(--ease), border-color var(--ease), box-shadow var(--ease);
+    }
+    .mem-card:hover { background: var(--bg-card-hover); }
+    .mem-card.is-selected {
+      background: var(--bg-card-active);
+      border-color: var(--highlight);
+      box-shadow: 0 0 0 1.5px var(--highlight);
+    }
+    .mem-card.is-kbd-focus {
+      outline: 2px dashed var(--accent);
+      outline-offset: 2px;
+    }
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.32;
+      word-break: break-word;
+      min-width: 0;
+    }
+    .kind-badge {
+      height: 20px;
+      line-height: 20px;
+      padding: 0 6px;
+      border-radius: 5px;
+      background: var(--bg-chip-dark);
+      color: var(--fg-chip-dark);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .card-snippet {
+      font-size: 12px;
+      color: var(--fg-muted);
+      line-height: 1.48;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 20px;
+    }
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    .tag {
+      height: 19px;
+      line-height: 19px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: var(--bg-tag);
+      color: var(--fg-tag);
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .card-date {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ============ Video Coverage Timeline Bar ============ */
+    .timeline-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .timeline-track {
+      height: 9px;
+      width: 100%;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      background: var(--track-bg);
+      border: 1px solid var(--border-strong);
+      flex-shrink: 0;
+    }
+    .timeline-seg {
+      height: 100%;
+      flex-shrink: 0;
+    }
+    .timeline-seg.is-watched { background: var(--watched); }
+    .timeline-seg.is-missing { background: var(--missing); opacity: 0.78; }
+    .timeline-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      color: var(--fg-muted);
+    }
+    .detail-pane .timeline-legend { color: var(--fg-panel-muted); }
+
+    /* ============ Detail Pane ============ */
+    .detail-header {
+      flex-shrink: 0;
+      padding: 14px 16px 12px;
+      border-bottom: 1.5px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .detail-title-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .detail-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.32;
+      word-break: break-word;
+    }
+    .detail-meta {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--fg-panel-muted);
+      overflow-wrap: anywhere;
+      word-break: break-all;
+      line-height: 1.45;
+    }
+    .detail-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .detail-body {
+      flex: 1;
+      padding: 14px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sub-card {
+      min-width: 0;
+      max-width: 100%;
+      padding: 11px 12px;
+      background: var(--bg-panel-sub);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow: hidden;
+    }
+    .sub-card-title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--fg-panel-muted);
+      text-transform: uppercase;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 8px;
+      min-width: 0;
+    }
+    .pill-tabs {
+      display: inline-flex;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-soft);
+      flex-shrink: 0;
+    }
+    .pill-tab {
+      height: 24px;
+      padding: 0 10px;
+      border: none;
+      background: transparent;
+      color: var(--fg-panel-muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--ease), color var(--ease);
+    }
+    .pill-tab.is-active {
+      background: var(--highlight);
+      color: var(--fg-accent-ink, #FAF4E0);
+    }
+    .seg-item {
+      min-width: 0;
+      max-width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(128, 128, 128, 0.08);
+      border-left: 3px solid var(--watched);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .seg-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .seg-time {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--watched);
+      flex-shrink: 0;
+    }
+    .seg-content {
+      font-size: 12px;
+      line-height: 1.62;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      opacity: 0.94;
+    }
+    .seg-content strong { font-weight: 800; }
+    .seg-content code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(128, 128, 128, 0.18);
+    }
+    .seg-list-item {
+      display: block;
+      padding-left: 12px;
+      position: relative;
+      margin: 2px 0;
+    }
+    .seg-list-item::before {
+      content: "•";
+      position: absolute;
+      left: 2px;
+      opacity: 0.72;
+    }
+    .md-pre {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.56;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--fg-panel);
+    }
+
+    /* ============ Inline Edit Form & Delete Confirm ============ */
+    .edit-form {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--fg-panel-muted);
+      margin-bottom: 4px;
+    }
+    .field-input,
+    .field-textarea {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-soft);
+      background: var(--bg-panel);
+      color: var(--fg-panel);
+      font-size: 12.5px;
+      outline: none;
+    }
+    .field-input:focus,
+    .field-textarea:focus { border-color: var(--highlight); }
+    .field-textarea { min-height: 76px; resize: vertical; line-height: 1.5; }
+    .tag-editor-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 8px;
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-soft);
+      background: var(--bg-panel);
+    }
+    .edit-tag-chip {
+      height: 22px;
+      padding: 0 7px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 999px;
+      background: var(--bg-tag);
+      color: var(--fg-tag);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .edit-tag-chip button {
+      border: none;
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      cursor: pointer;
+      font-size: 13px;
+      line-height: 1;
+      opacity: 0.85;
+    }
+    .tag-inline-input {
+      flex: 1;
+      min-width: 90px;
+      border: none;
+      background: transparent;
+      color: var(--fg-panel);
+      font-size: 12px;
+      outline: none;
+    }
+    .confirm-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: var(--err-bg);
+      color: var(--err-fg);
+      border: 1px solid var(--missing);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* ============ Empty States & BlindBox Panel ============ */
+    .empty-state {
+      margin: auto;
+      max-width: 340px;
+      padding: 24px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .empty-state h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .empty-state p {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.55;
+      opacity: 0.82;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 18, 20, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+    .modal-backdrop.is-open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      max-height: 88vh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: var(--bg-panel);
+      color: var(--fg-panel);
+      border: 2px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .modal-head h2 { margin: 0; font-size: 15px; font-weight: 800; }
+    .step-row {
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-panel-sub);
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 12px;
+    }
+    .step-badge {
+      height: 20px;
+      line-height: 20px;
+      padding: 0 7px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .step-badge.is-pass { background: var(--ok-bg); color: var(--ok-fg); }
+    .step-badge.is-fail { background: var(--err-bg); color: var(--err-fg); }
+
+    /* ============ Interactive Spotlight Walkthrough Tour ============ */
+    .tour-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 405;
+      background: transparent;
+      display: none;
+    }
+    .tour-backdrop.is-open { display: block; }
+    .tour-spotlight {
+      position: fixed;
+      z-index: 410;
+      pointer-events: none;
+      border-radius: 10px;
+      border: 2.5px solid var(--accent);
+      box-shadow: 0 0 0 9999px rgba(15, 18, 22, 0.62), 0 0 0 5px rgba(255, 255, 255, 0.16);
+      display: none;
+      transition: top 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        left 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        height 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tour-spotlight.is-open { display: block; }
+    .tour-popover {
+      position: fixed;
+      z-index: 420;
+      width: min(332px, calc(100vw - 24px));
+      padding: 14px 15px 12px;
+      border-radius: 12px;
+      background: var(--bg-panel);
+      color: var(--fg-panel);
+      border: 2px solid var(--accent);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+      transition: top 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        left 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tour-popover.is-open { display: flex; }
+    .tour-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .tour-step-pill {
+      height: 20px;
+      line-height: 20px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .tour-skip-btn {
+      border: none;
+      background: transparent;
+      color: var(--fg-panel-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+    .tour-skip-btn:hover { color: var(--fg-panel); text-decoration: underline; }
+    .tour-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1.35;
+      color: var(--fg-panel);
+    }
+    .tour-body {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.58;
+      color: var(--fg-panel-muted);
+    }
+    .tour-body strong { color: var(--fg-panel); font-weight: 700; }
+    .tour-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .tour-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .tour-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border-soft);
+      transition: width 160ms ease, background-color 160ms ease;
+    }
+    .tour-dot.is-active {
+      width: 16px;
+      background: var(--accent);
+    }
+    .tour-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* ============ Project Picker & Batch Scan Modal ============ */
+    .scan-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .scan-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-right: 2px;
+    }
+    .scan-group-title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--fg-panel-muted);
+      margin-top: 2px;
+    }
+    .scan-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-panel-sub);
+      cursor: pointer;
+      transition: border-color var(--ease), background-color var(--ease);
+    }
+    .scan-row:hover { border-color: var(--highlight); }
+    .scan-row-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .scan-row input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .scan-row-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .scan-row-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .scan-row-path {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--fg-panel-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .scan-row-count {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ok-fg);
+      flex-shrink: 0;
+    }
+    .scan-custom-toggle {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--fg-panel-muted);
+      font-size: 11.5px;
+      cursor: pointer;
+      text-decoration: underline;
+      align-self: flex-start;
+    }
+    .scan-custom-toggle:hover { color: var(--fg-panel); }
+    .scan-custom-row {
+      display: none;
+      align-items: center;
+      gap: 6px;
+    }
+    .scan-custom-row.is-open { display: flex; }
+
+    /* ============ Toast ============ */
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      max-width: 320px;
+      padding: 9px 13px;
+      border-radius: 9px;
+      background: #1B2326;
+      color: #F4EFE0;
+      border: 1.5px solid var(--watched);
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 180ms ease, transform 180ms ease;
+      z-index: 300;
+    }
+    .toast.is-visible { opacity: 1; transform: translateY(0); }
+
+    /* ============ Narrow Aux Pane Layout ============ */
+    @media (max-width: 860px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(190px, 44%) minmax(220px, 56%);
+      }
+      .list-pane {
+        border-right: none;
+        border-bottom: 2px solid var(--border-strong);
+      }
+      .dropdown-trigger .dd-label { max-width: 112px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-frame" id="appFrame">
+    <header class="topbar">
+      <div class="brand-group">
+        <svg class="brand-mark" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+          <rect x="8" y="14" width="112" height="100" rx="22" fill="#232D30" stroke="#F6F2DF" stroke-width="5"/>
+          <rect x="16" y="22" width="96" height="54" rx="14" fill="#D79C3B" stroke="#3C3A34" stroke-width="3"/>
+          <circle cx="42" cy="49" r="15" fill="#232D30" stroke="#F6F2DF" stroke-width="3"/>
+          <circle cx="42" cy="49" r="7" fill="#2D6E96"/>
+          <circle cx="86" cy="49" r="15" fill="#232D30" stroke="#F6F2DF" stroke-width="3"/>
+          <circle cx="86" cy="49" r="7" fill="#2D6E96"/>
+          <rect x="57" y="45" width="14" height="8" rx="3" fill="#6CE8A4"/>
+          <rect x="20" y="84" width="50" height="14" rx="7" fill="#6CE8A4"/>
+          <rect x="74" y="84" width="34" height="14" rx="7" fill="#D46B43"/>
+        </svg>
+        <div class="brand-titles">
+          <span class="brand-title">Seen It</span>
+          <span class="brand-sub" id="brandSub">本地媒体记忆 · 自动静默运行</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="dropdown" id="projectDropdown">
+          <button type="button" class="dropdown-trigger" id="projectBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="切换项目">
+            <span class="dd-label" id="projectBtnLabel">暂无项目</span>
+            <svg class="dd-caret" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="dropdown-menu align-left" id="projectMenu" role="listbox" aria-label="项目列表"></div>
+        </div>
+
+        <div class="dropdown" id="themeDropdown">
+          <button type="button" class="dropdown-trigger" id="themeBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="切换主题">
+            <span class="swatch-dot" id="themeBtnSwatch"></span>
+            <span class="dd-label" id="themeBtnLabel">阿波罗</span>
+            <svg class="dd-caret" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="dropdown-menu" id="themeMenu" role="listbox" aria-label="面板主题"></div>
+        </div>
+
+        <button type="button" class="btn btn-sec" id="langToggleBtn" title="切换为英文 / Switch to English" aria-label="Switch language">中</button>
+        <button type="button" class="btn btn-sec" id="openUpdateBtn" title="查看版本与检查更新" style="font-family:var(--font-mono);font-size:11px;">v0.3.0</button>
+        <button type="button" class="btn btn-sec" id="openGuideBtn" title="查看 5 步功能引导">使用说明</button>
+        <button type="button" class="btn btn-accent" id="openBlindBoxBtn" title="写入测试记录验证检索与隔离">功能自检</button>
+      </div>
+    </header>
+
+    <section class="stats-strip" id="statsStrip" aria-label="复用与省 Token 统计">
+      <div class="stats-items">
+        <span class="stat-metric" title="AI 主动查到已有记忆并直接用上的累计次数"><span class="stat-label">累计命中</span><strong class="stat-val" id="statHits">0 次</strong></span>
+        <span class="stat-metric" title="已经记过、不用重复抓取全文的链接或文档数量（去重）"><span class="stat-label">避免重读</span><strong class="stat-val" id="statAvoided">0 份</strong></span>
+        <span class="stat-metric" title="已经看过、下次可以直接跳过的累计视频时长"><span class="stat-label">跳过视频</span><strong class="stat-val" id="statVideo">0 秒</strong></span>
+        <span class="stat-metric" title="按已归档字数与跳过视频时长保守估算，仅供参考"><span class="stat-label">估算省 Token</span><strong class="stat-val" id="statTokens">~0</strong></span>
+      </div>
+      <span class="stats-note" id="statsNote">AI 碰到读过的链接时自动累计</span>
+    </section>
+
+    <section class="toolbar">
+      <div class="search-row">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M10.8 10.8L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <input id="searchInput" class="search-input" type="text" placeholder="搜关键词（支持 2 字中文）…" autocomplete="off" />
+          <span id="searchModeBadge" class="search-mode-badge"></span>
+          <button type="button" id="clearSearchBtn" class="search-clear-btn" aria-label="清除搜索词" title="清除搜索词">×</button>
+        </div>
+        <button type="button" class="btn btn-sec" id="scanProjectBtn" title="勾选项目文件夹并批量扫描旧链接、视频与 PDF（0 Token，纯本地）">扫旧链接</button>
+        <button type="button" class="btn btn-sec" id="refreshBtn" title="重新读取最新记录">刷新</button>
+      </div>
+
+      <div class="chip-row">
+        <div class="cat-chips" id="categoryChips" role="tablist" aria-label="分类筛选">
+          <button type="button" class="cat-chip is-active" data-cat="all" role="tab" aria-selected="true">全部 <span class="cat-count" data-count="all">0</span></button>
+          <button type="button" class="cat-chip" data-cat="video" role="tab" aria-selected="false">视频 <span class="cat-count" data-count="video">0</span></button>
+          <button type="button" class="cat-chip" data-cat="web" role="tab" aria-selected="false">网页 <span class="cat-count" data-count="web">0</span></button>
+          <button type="button" class="cat-chip" data-cat="doc" role="tab" aria-selected="false">文档 <span class="cat-count" data-count="doc">0</span></button>
+        </div>
+        <span class="status-chip" id="isolationChip">仅限当前项目</span>
+      </div>
+    </section>
+
+    <main class="workspace">
+      <section class="list-pane" id="listPane" tabindex="0" aria-label="记忆条目列表"></section>
+      <section class="detail-pane" id="detailPane" aria-label="记忆详情"></section>
+    </main>
+  </div>
+
+  <!-- Interactive Spotlight Walkthrough Tour -->
+  <div class="tour-backdrop" id="tourBackdrop" aria-hidden="true"></div>
+  <div class="tour-spotlight" id="tourSpotlight" aria-hidden="true"></div>
+  <div class="tour-popover" id="tourPopover" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+    <div class="tour-head">
+      <span class="tour-step-pill" id="tourStepPill">1 / 5</span>
+      <button type="button" class="tour-skip-btn" id="tourSkipBtn">跳过引导</button>
+    </div>
+    <h2 class="tour-title" id="tourTitle"></h2>
+    <p class="tour-body" id="tourBody"></p>
+    <div class="tour-foot">
+      <div class="tour-dots" id="tourDots" aria-hidden="true"></div>
+      <div class="tour-actions">
+        <button type="button" class="btn btn-panel btn-sm" id="tourPrevBtn">上一步</button>
+        <button type="button" class="btn btn-accent btn-sm" id="tourNextBtn">下一步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Project Picker & Batch Scan Modal -->
+  <div class="modal-backdrop" id="scanModal" role="dialog" aria-modal="true" aria-labelledby="scanModalTitle">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="modal-head">
+        <h2 id="scanModalTitle">选择项目并扫描旧资料</h2>
+        <button type="button" class="btn btn-panel btn-sm" id="closeScanModalBtn">关闭</button>
+      </div>
+      <p id="scanModalDesc" style="margin:0;font-size:12px;line-height:1.55;color:var(--fg-panel-muted);">
+        不用手动输入路径：勾选想接入的文件夹即可一次补齐旧链接、视频与 PDF（<strong>纯本地、0 Token</strong>，自动跳过代码依赖和图片贴图）。
+      </p>
+      <div class="scan-filter-row">
+        <input id="scanFilterInput" class="field-input" style="flex:1;min-width:140px;" type="text" placeholder="筛选文件夹…" autocomplete="off" />
+        <button type="button" class="btn btn-panel btn-sm" id="scanSelectAllBtn">全选可见</button>
+        <button type="button" class="btn btn-panel btn-sm" id="scanSelectNoneBtn">全不选</button>
+      </div>
+      <div id="scanList" class="scan-list"></div>
+      <label class="scan-opt-box" style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:9px;border:1px solid var(--border-soft);background:var(--bg-panel-sub);cursor:pointer;">
+        <input type="checkbox" id="scanIncludeGithubCb" style="width:15px;height:15px;margin-top:2px;accent-color:var(--accent);flex-shrink:0;cursor:pointer;" />
+        <span style="display:flex;flex-direction:column;gap:2px;min-width:0;">
+          <span id="scanIncludeGithubLabel" style="font-size:12px;font-weight:700;">同时收录文档里的 GitHub 仓库主页（默认关闭）</span>
+          <span id="scanIncludeGithubHint" style="font-size:11px;line-height:1.45;color:var(--fg-panel-muted);">默认不扫 GitHub 是为了防止代码文档里的大量 issue、提交和徽章链接变成噪音；对话里专门让 AI 看过的仓库依然会自动记下。</span>
+        </span>
+      </label>
+      <button type="button" class="scan-custom-toggle" id="scanCustomToggleBtn">项目不在列表里？打开访达选择文件夹</button>
+      <div class="scan-custom-row" id="scanCustomRow">
+        <input id="scanCustomInput" class="field-input" style="flex:1;min-width:140px;" type="text" placeholder="/path/to/your/project" />
+        <button type="button" class="btn btn-panel btn-sm" id="scanCustomAddBtn">加入</button>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span id="scanSummaryNote" style="font-size:11.5px;color:var(--fg-panel-muted);">未勾选不会读取任何文件</span>
+        <button type="button" class="btn btn-accent btn-sm" id="runBatchScanBtn" disabled>开始扫描 (0)</button>
+      </div>
+      <div id="scanBatchResult" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+
+  <!-- Update Check Modal (Craft Flow inspired) -->
+  <div class="modal-backdrop" id="updateModal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-head">
+        <h2 id="updateModalTitle">版本与更新</h2>
+        <button type="button" class="btn btn-panel btn-sm" id="closeUpdateModalBtn">关闭</button>
+      </div>
+      <div class="step-row" style="justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-weight:700;" id="updateCurrentText">Seen It v0.3.0</div>
+          <div style="font-size:11.5px;color:var(--fg-panel-muted);margin-top:2px;" id="updateStatusText">点击「检查更新」查询 GitHub 最新发布版本。</div>
+        </div>
+        <button type="button" class="btn btn-accent btn-sm" id="checkUpdateBtn">检查更新</button>
+      </div>
+      <div id="updateNotesWrap" style="display:none;flex-direction:column;gap:8px;">
+        <div style="font-size:11.5px;font-weight:700;color:var(--fg-panel-muted);" id="updateNotesTitle">更新内容</div>
+        <pre class="md-pre" id="updateNotesBody" style="padding:10px;border-radius:8px;background:var(--bg-panel-sub);border:1px solid var(--border-soft);max-height:200px;overflow-y:auto;"></pre>
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-accent btn-sm" id="openReleaseBtn">查看发布页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Self-check Modal (plain language) -->
+  <div class="modal-backdrop" id="blindBoxModal" role="dialog" aria-modal="true" aria-labelledby="blindBoxTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="blindBoxTitle">测试记忆库是否生效</h2>
+        <button type="button" class="btn btn-panel btn-sm" id="closeBlindBoxBtn">关闭</button>
+      </div>
+      <p style="margin:0;font-size:12px;line-height:1.6;color:var(--fg-panel-muted);">
+        在独立的<strong>测试项目</strong>中写入一条含时间轴的示例视频（暗号 <strong>蓝鲸7742</strong>），校验写入、链接去重、短词检索与项目隔离。不影响正式数据，可随时清理。
+      </p>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+        <input id="blindBoxCodeInput" class="field-input" style="flex:1;min-width:140px;" type="text" maxlength="24" value="蓝鲸7742" aria-label="测试暗号" />
+        <button type="button" class="btn btn-accent" id="runBlindBoxBtn">开始自检</button>
+        <button type="button" class="btn btn-panel" id="clearBlindBoxBtn">清理测试记录</button>
+      </div>
+      <div id="blindBoxResult" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const I18N = {
+        zh: {
+          sub: '本地媒体记忆 · 自动静默运行',
+          noProjects: '暂无项目',
+          emptyProjectHint: '暂无记录，可点击「扫旧链接」或「功能自检」。',
+          demoPrefix: '测试 · ',
+          guideBtn: '使用说明',
+          guideTip: '查看 5 步功能引导',
+          selfCheckBtn: '功能自检',
+          selfCheckTip: '在独立测试库中验证写入、去重、检索与隔离',
+          langBtn: '中',
+          langTip: '当前为中文，点击切换为 English',
+          updateTitle: '版本与更新',
+          updateCheckBtn: '检查更新',
+          updateChecking: '正在检查…',
+          updateHintIdle: '点击「检查更新」查询 GitHub 最新发布版本。',
+          updateUpToDate: (v) => `已是最新版本（v${v}）`,
+          updateNoRelease: (v) => `当前 v${v} · 暂未检测到已发布的正式版本`,
+          updateOffline: '暂时无法连接 GitHub，请稍后重试。',
+          updateAvailable: (v) => `发现新版本 v${v}`,
+          updateNotesTitle: '更新内容',
+          updateOpenRelease: '查看发布页',
+          hits: '累计命中',
+          avoided: '避免重读',
+          videoSaved: '跳过视频',
+          estSaved: '估算省 Token',
+          timesUnit: '次',
+          itemsUnit: '份',
+          secUnit: '秒',
+          minUnit: '分钟',
+          noteZero: 'AI 碰到读过的链接时自动累计',
+          noteGlobal: '当前显示全部项目累计（保守估算）',
+          noteProject: '当前项目累计（保守估算）',
+          searchPlaceholder: '搜关键词（支持 2 字中文）…',
+          clearSearchTip: '清除搜索词',
+          scanBtn: '扫旧链接',
+          scanTip: '只读扫描当前项目文件夹里的旧链接与参考视频，自动跳过代码依赖和贴图',
+          refreshBtn: '刷新',
+          refreshingBtn: '刷新中…',
+          refreshTip: '重新读取最新记录',
+          toastRefreshed: (n) => `已刷新，当前项目共 ${n} 条记录`,
+          scanCustomToggle: '项目不在列表里？打开访达选择文件夹',
+          scanOpeningFinder: '正在打开访达…',
+          scanPickedAdded: (name) => `已加入「${name}」，点击「开始扫描」即可`,
+          catAll: '全部',
+          catVideo: '视频',
+          catWeb: '网页',
+          catDoc: '文档',
+          isolated: '仅限当前项目',
+          isolatedEmpty: '按项目分开存放',
+          modeLike: '短词',
+          modeFts: '全文',
+          loadingListTitle: '正在读取记忆库…',
+          loadingListDesc: '正在从本地 SQLite FTS5 索引加载当前项目数据。',
+          emptyAllTitle: '这里还是空的',
+          emptyAllDesc: '在对话中发送链接、视频或长文档后，系统会自动归档至此。',
+          emptyQueryTitle: '未找到匹配记录',
+          emptyVideoTitle: '暂无视频记忆',
+          emptyVideoDesc: '在对话中发送 B 站或 YouTube 链接后，自动记录已看进度与未读区间。',
+          emptyVideoCta: '查看示例视频',
+          emptyWebTitle: '暂无网页记忆',
+          emptyWebDesc: '在对话中发送网页或社交帖子链接后，自动整理要点并归档。',
+          emptyDocTitle: '暂无文档记忆',
+          emptyDocDesc: 'AI 读取本地 Markdown 手册或长文档后，自动按章节索引归档。',
+          detailEmptyTitle: '选择一条记忆查看详情',
+          detailEmptyDesc: '你可以查看完整切片、视频已看与未读缺口时间轴、编辑标签和备注，或预览本地 Markdown 归档原文。',
+          loadingDetailTitle: '正在加载归档详情…',
+          cite: '引用到对话',
+          ask: '追问这段',
+          openFile: '打开原文件',
+          openLink: '打开原链接',
+          edit: '编辑',
+          cancelEdit: '取消编辑',
+          del: '删除',
+          confirmDelText: '仅移除 Seen It 中的记录与副本笔记，不会删除本地原文件。',
+          cancel: '取消',
+          confirmDel: '确认删除',
+          saveChanges: '保存修改',
+          editHeading: '编辑标题、备注与标签',
+          fieldTitle: '标题',
+          fieldSummary: '备注 / 摘要',
+          fieldTags: '标签（回车添加，点 × 移除）',
+          tagPlaceholder: '输入标签按回车…',
+          summaryHeading: '一页摘要',
+          notesHeading: '归档内容',
+          tabSegs: '分段笔记',
+          tabRaw: '原始文件',
+          tabRawTip: '查看存在你电脑上的原始 Markdown 文本',
+          noSegs: '暂无分段笔记，可切换到「原始文件」查看。',
+          updatedAt: '最近更新：',
+          tlWatched: '已看',
+          tlMissing: '缺口',
+          tlFull: '完整',
+          tlTitle: '视频时间轴覆盖率',
+          tlEstSuffix: '（按已看上限估算）',
+          tlRemembered: '已记忆：',
+          tlPending: '待补读：',
+          tlNoneWatched: '暂无已看片段',
+          tlNoneMissing: '已全部覆盖',
+          currentTag: '当前',
+          bbTitle: '功能自检',
+          close: '关闭',
+          bbDesc: '在独立的<strong>测试项目</strong>中写入一条含时间轴的示例视频（暗号 <strong>蓝鲸7742</strong>），校验写入、链接去重、短词检索与项目隔离。不影响正式数据，可随时清理。',
+          bbRun: '开始自检',
+          bbClear: '清理测试记录',
+          bbPass: '通过',
+          bbFail: '失败',
+          bbAllOk: '4 / 4 项校验通过',
+          bbSomeFail: '部分校验未通过，请查看下方明细。',
+          bbJump: '查看示例条目',
+          tourSkip: '跳过引导',
+          tourPrev: '上一步',
+          tourNext: '下一步',
+          tourDone: '完成，开始用',
+          toastThemeSaved: '主题偏好已保存到本地服务端',
+          toastLangSaved: '已切换为中文并保存',
+          toastDeleted: '已删除记忆条目与本地归档',
+          toastCited: '已引用到下一条对话消息',
+          toastAsked: '已发送到当前对话',
+          toastOpenedLocal: '已用系统默认程序打开原文件',
+          toastSavedEdit: '已保存修改并同步 Markdown 归档',
+          toastBbOk: '自检 4 / 4 项通过',
+          toastBbFail: '部分自检项未通过',
+          toastBbCleared: '已清理测试记录',
+          toastBbNone: '暂无测试记录',
+          waitHostTitle: '正在等待宿主环境连接',
+          waitHostDesc: '请在支持 MCP Apps 的客户端（如 Antigravity）中通过「Seen It」入口打开本面板。',
+          themes: {
+            apollo: { label: '阿波罗控制台', short: '阿波罗' },
+            mint: { label: '薄荷鼠尾草画报', short: '薄荷画报' },
+            sky: { label: '加州晴空机柜', short: '晴空机柜' },
+            host: { label: '跟随宿主主题', short: '跟随宿主' },
+          },
+          platforms: {
+            local: '本地文档',
+            web: '网页',
+            x: 'X 推文',
+            github: 'GitHub',
+            bilibili: 'B站',
+            youtube: 'YouTube',
+            xiaohongshu: '小红书',
+            douyin: '抖音',
+            video: '视频',
+            doc: '文档',
+            record: '记录',
+          },
+          scanModalTitle: '选择项目并扫描',
+          scanModalDesc: '勾选需要接入的项目文件夹，补齐历史链接、视频与 PDF。<strong>纯本地执行，0 Token</strong>，自动跳过代码依赖与图片贴图。',
+          scanFilterPh: '筛选文件夹…',
+          scanSelectAll: '全选可见',
+          scanSelectNone: '全不选',
+          scanCustomToggle: '其他文件夹？从访达选择',
+          scanCustomAdd: '加入',
+          scanPrivacyNote: '仅读取已勾选目录',
+          scanRunBtn: (n) => `开始扫描 (${n})`,
+          scanRunning: '扫描中…',
+          scanGrpConnected: '已接入项目（支持增量补扫）',
+          scanGrpSeen: '对话中识别到的项目',
+          scanGrpSuggested: '本机常见目录（仅列名称）',
+          scanEmptyCandidates: '暂未发现可选目录，可从访达手动选择。',
+          scanEmptyCta: '选择项目并扫描',
+          scanLoading: '正在读取目录列表…',
+          scanCustomErr: '请填写完整的绝对路径（如 /Users/...）',
+          scanFinderFailed: '无法打开访达，请直接填写项目绝对路径。',
+          scanTruncatedTag: '（已达单次上限，部分未扫完）',
+          scanSkippedBatch: (n) => `单次最多扫描 30 个项目，另有 ${n} 个未执行，可分批继续。`,
+          scanGithubLabel: '同时收录 GitHub 仓库主页（默认关闭）',
+          scanGithubHintOff: '默认跳过，避免大量 issue、提交与徽章链接造成噪音；对话中让 AI 查阅过的仓库仍会自动记录。',
+          scanGithubHintOn: '仅收录干净的 github.com/作者/仓库名 主页，自动过滤 issue、PR、commit 与代码文件。',
+          tour: [
+            {
+              selector: '.brand-group',
+              title: '本地静默记忆 · 跨 Agent 共享',
+              body: '已读的视频、网页与文档保存在本地（空闲 <strong>0 Token</strong>）。同一设备上切换 Antigravity / Codex / Claude Code 可直接共享，无需重复扫描。',
+            },
+            {
+              selector: '#statsStrip',
+              title: '复用与 Token 统计',
+              body: '每次命中已有记忆时，自动累计命中次数、避免重读份数、跳过视频时长与估算节省 Token。',
+            },
+            {
+              selector: '#scanProjectBtn',
+              fallbackSelector: '.search-row',
+              title: '检索 · 多项目扫描 · 刷新',
+              body: '支持 2 字中文与英文即时检索；点击<strong>「扫旧链接」</strong>勾选目录批量补齐（本地 0 Token）；点击<strong>「刷新」</strong>同步最新记录。',
+            },
+            {
+              selector: '#detailPane',
+              maxHeightRatio: 0.56,
+              title: '摘要、进度与原文',
+              body: '点击卡片查看摘要与视频进度（绿已看、橙待补）。右侧支持<strong>「打开原链接 / 原文件」</strong>，可切换<strong>分段笔记</strong>与<strong>原始文件</strong>。',
+            },
+            {
+              selector: '#openBlindBoxBtn',
+              title: '功能自检 · 重看引导',
+              body: '需要验证状态时点击<strong>「功能自检」</strong>（独立测试库，可一键清理）。点击<strong>「使用说明」</strong>可随时重看本引导。',
+            },
+          ],
+        },
+        en: {
+          sub: 'Local media memory · Silent & zero idle tokens',
+          noProjects: 'No Projects',
+          emptyProjectHint: 'No records yet. Use "Scan Links" or "Self-Check".',
+          demoPrefix: 'Demo · ',
+          guideBtn: 'Guide',
+          guideTip: '5-step feature tour',
+          selfCheckBtn: 'Self-Check',
+          selfCheckTip: 'Verify write, dedupe, search, and isolation in a demo store',
+          langBtn: 'EN',
+          langTip: 'Currently English — click to switch to 中文',
+          updateTitle: 'Version & Updates',
+          updateCheckBtn: 'Check Updates',
+          updateChecking: 'Checking…',
+          updateHintIdle: 'Check GitHub Releases for the latest version.',
+          updateUpToDate: (v) => `Up to date (v${v})`,
+          updateNoRelease: (v) => `Current v${v} · No published release found yet`,
+          updateOffline: 'Unable to reach GitHub right now.',
+          updateAvailable: (v) => `Update available: v${v}`,
+          updateNotesTitle: 'Release Notes',
+          updateOpenRelease: 'View Release',
+          hits: 'Hits',
+          avoided: 'Skipped',
+          videoSaved: 'Video Saved',
+          estSaved: 'Est. Saved',
+          timesUnit: '',
+          itemsUnit: '',
+          secUnit: 's',
+          minUnit: 'm',
+          noteZero: 'Updates automatically when AI reuses archived links',
+          noteGlobal: 'All projects combined (conservative est.)',
+          noteProject: 'Current project (conservative est.)',
+          searchPlaceholder: 'Search memories (CJK / EN)…',
+          clearSearchTip: 'Clear search',
+          scanBtn: 'Scan Links',
+          scanTip: 'Read-only scan for existing media links and videos (skips node_modules & textures)',
+          refreshBtn: 'Refresh',
+          refreshingBtn: 'Refreshing…',
+          refreshTip: 'Reload latest entries',
+          toastRefreshed: (n) => `Refreshed — ${n} items in current project`,
+          scanOpeningFinder: 'Opening Finder…',
+          scanPickedAdded: (name) => `Added "${name}" — click Scan Selected`,
+          catAll: 'All',
+          catVideo: 'Video',
+          catWeb: 'Web',
+          catDoc: 'Docs',
+          isolated: 'Project-isolated',
+          isolatedEmpty: 'Isolated per project',
+          modeLike: 'LIKE',
+          modeFts: 'FTS5',
+          loadingListTitle: 'Loading memory…',
+          loadingListDesc: 'Reading local SQLite FTS5 index for this project.',
+          emptyAllTitle: 'Nothing here yet',
+          emptyAllDesc: 'Send links, videos, or long docs to your AI normally — Seen It archives them automatically.',
+          emptyQueryTitle: 'No matching memories',
+          emptyVideoTitle: 'No videos archived',
+          emptyVideoDesc: 'Share a YouTube or Bilibili link in chat. Watched segments are tracked so only gaps get fetched next time.',
+          emptyVideoCta: 'Try a demo video',
+          emptyWebTitle: 'No web links archived',
+          emptyWebDesc: 'Share web pages or posts in chat — concise takeaways are saved here automatically.',
+          emptyDocTitle: 'No local docs archived',
+          emptyDocDesc: 'When AI reads a local Markdown guide or long doc, sections are indexed here.',
+          detailEmptyTitle: 'Select a memory to inspect',
+          detailEmptyDesc: 'View segments, watched vs. missing video timelines, edit tags/notes, or preview raw Markdown.',
+          loadingDetailTitle: 'Loading archive…',
+          cite: 'Cite in Chat',
+          ask: 'Ask About This',
+          openFile: 'Open File',
+          openLink: 'Open Link',
+          edit: 'Edit',
+          cancelEdit: 'Cancel',
+          del: 'Delete',
+          confirmDelText: 'Remove this record and its archived note from Seen It? Your original file on disk will never be deleted.',
+          cancel: 'Cancel',
+          confirmDel: 'Confirm Delete',
+          saveChanges: 'Save Changes',
+          editHeading: 'Edit Title, Summary & Tags',
+          fieldTitle: 'Title',
+          fieldSummary: 'Summary / Notes',
+          fieldTags: 'Tags (press Enter to add, × to remove)',
+          tagPlaceholder: 'Add a tag and press Enter…',
+          summaryHeading: 'Summary',
+          notesHeading: 'Archived Notes',
+          tabSegs: 'Segments',
+          tabRaw: 'Raw File',
+          tabRawTip: 'View the raw Markdown file stored on disk',
+          noSegs: 'No segments yet. Switch to "Raw File" to inspect.',
+          updatedAt: 'Updated: ',
+          tlWatched: 'Watched',
+          tlMissing: 'Gap',
+          tlFull: 'Complete',
+          tlTitle: 'Video Coverage',
+          tlEstSuffix: ' (est.)',
+          tlRemembered: 'Saved: ',
+          tlPending: 'Missing: ',
+          tlNoneWatched: 'None watched',
+          tlNoneMissing: 'Fully covered',
+          currentTag: 'Active',
+          bbTitle: 'Verify Memory Self-Check',
+          close: 'Close',
+          bbDesc: 'You never need this day to day — AI archives links automatically in chat.<br/>This test writes a dummy video (code <strong>蓝鲸7742</strong>) into an isolated <strong>demo store</strong> to prove write, URL dedupe, search, and project isolation work. Clean up anytime.',
+          bbRun: 'Run Test',
+          bbClear: 'Clear Demo',
+          bbPass: 'PASS',
+          bbFail: 'FAIL',
+          bbAllOk: '4 / 4 checks passed — Seen It is working properly!',
+          bbSomeFail: 'Some checks failed. See details below.',
+          bbJump: 'Inspect Demo Video Timeline',
+          tourSkip: 'Skip',
+          tourPrev: 'Back',
+          tourNext: 'Next',
+          tourDone: 'Done',
+          toastThemeSaved: 'Theme preference saved locally',
+          toastLangSaved: 'Switched to English and saved',
+          toastDeleted: 'Deleted entry and local archive',
+          toastCited: 'Attached to your next chat message',
+          toastAsked: 'Sent to current chat',
+          toastOpenedLocal: 'Opened with your system default app',
+          toastSavedEdit: 'Saved changes and synced Markdown archive',
+          toastBbOk: 'Self-check 4 / 4 passed',
+          toastBbFail: 'Self-check had failures',
+          toastBbCleared: 'Cleared demo records',
+          toastBbNone: 'No demo records to clear',
+          waitHostTitle: 'Waiting for host connection',
+          waitHostDesc: 'Open this panel from the "Seen It" entrypoint inside an MCP Apps client such as Antigravity.',
+          themes: {
+            apollo: { label: 'Apollo Console', short: 'Apollo' },
+            mint: { label: 'Mint Sage', short: 'Mint Sage' },
+            sky: { label: 'Sky Cabinet', short: 'Sky' },
+            host: { label: 'Follow Host', short: 'Host' },
+          },
+          platforms: {
+            local: 'Local Doc',
+            web: 'Web',
+            x: 'X Post',
+            github: 'GitHub',
+            bilibili: 'Bilibili',
+            youtube: 'YouTube',
+            xiaohongshu: 'RedNote',
+            douyin: 'Douyin',
+            video: 'Video',
+            doc: 'Doc',
+            record: 'Item',
+          },
+          scanModalTitle: 'Pick Projects to Scan',
+          scanModalDesc: 'No manual paths needed — check the folders you want to index for existing links, videos, and PDFs (<strong>local only, 0 tokens</strong>; skips dependencies & textures).',
+          scanFilterPh: 'Filter folders…',
+          scanSelectAll: 'Select All',
+          scanSelectNone: 'Clear',
+          scanCustomToggle: 'Folder missing? Choose in Finder',
+          scanCustomAdd: 'Add',
+          scanPrivacyNote: 'Unchecked folders are never read',
+          scanRunBtn: (n) => `Scan Selected (${n})`,
+          scanRunning: 'Scanning…',
+          scanGrpConnected: 'Connected Projects (incremental re-scan)',
+          scanGrpSeen: 'Detected from Chats (not scanned yet)',
+          scanGrpSuggested: 'Local Folders (names only)',
+          scanEmptyCandidates: 'No folders found automatically. Add a custom path below.',
+          scanEmptyCta: 'Pick Projects to Scan',
+          scanLoading: 'Listing available project folders…',
+          scanCustomErr: 'Please enter a full absolute path (e.g. /Users/...)',
+          scanFinderFailed: 'Finder could not open. Please enter an absolute path below.',
+          scanTruncatedTag: ' (cap reached, partial)',
+          scanSkippedBatch: (n) => `Up to 30 projects per batch; ${n} remaining can be scanned next.`,
+          scanGithubLabel: 'Include GitHub repo homepages (off by default)',
+          scanGithubHintOff: 'Skipped by default to avoid noise from README badges, issues, and commit links. Repos you share in chat are still remembered automatically.',
+          scanGithubHintOn: 'Enabled: only clean github.com/owner/repo homepages are captured (issues, PRs, commits, blobs, and releases are skipped).',
+          tour: [
+            {
+              selector: '.brand-group',
+              title: 'Silent · Cross-Agent Local Memory',
+              body: 'Videos, links, and docs stay on your machine (<strong>0 idle tokens</strong>). Switch between Antigravity, Codex, or Claude Code on the same Mac — zero re-scanning.',
+            },
+            {
+              selector: '#statsStrip',
+              title: 'Token savings strip',
+              body: 'Tracks cache hits, skipped rereads, video duration saved, and estimated tokens conserved whenever AI reuses archived notes.',
+            },
+            {
+              selector: '#scanProjectBtn',
+              fallbackSelector: '.search-row',
+              title: 'Pick & Scan Multiple Projects',
+              body: 'Click <strong>Scan Links</strong> to check detected projects and local folders in one click — no manual paths (0 tokens). Click <strong>Refresh</strong> to sync new saves.',
+            },
+            {
+              selector: '#detailPane',
+              maxHeightRatio: 0.56,
+              title: 'Summary, timeline & raw file',
+              body: 'Click a card to view its summary and video timeline (green = watched, orange = gap). Use <strong>Open Link / Open File</strong>, switch between <strong>Segments</strong> and <strong>Raw File</strong>.',
+            },
+            {
+              selector: '#openBlindBoxBtn',
+              title: 'Self-Check & replay guide',
+              body: 'No need to click daily. Run <strong>Self-Check</strong> anytime with dummy data to verify everything works, or click <strong>Guide</strong> to replay this tour.',
+            },
+          ],
+        },
+      };
+
+      const THEME_META = [
+        { id: 'apollo', dot: '#D79C3B' },
+        { id: 'mint', dot: '#4F8C7C' },
+        { id: 'sky', dot: '#2B78A9' },
+        { id: 'host', dot: '#8B949E' },
+      ];
+
+      function tr(key) {
+        const dict = I18N[state.lang] || I18N.zh;
+        return dict[key] !== undefined ? dict[key] : I18N.zh[key];
+      }
+
+      function platformLabel(raw, category) {
+        const map = (I18N[state.lang] || I18N.zh).platforms;
+        if (raw && map[raw]) return map[raw];
+        if (category === 'video') return map.video;
+        if (category === 'web') return map.web;
+        if (category === 'doc') return map.doc;
+        return map.record;
+      }
+
+      function stripMarkdownPlain(text) {
+        return String(text ?? '')
+          .replace(/```[\s\S]*?```/g, ' ')
+          .replace(/\*\*([^*]+)\*\*/g, '$1')
+          .replace(/\*([^*]+)\*/g, '$1')
+          .replace(/`([^`]+)`/g, '$1')
+          .replace(/^#+\s+/gm, '')
+          .replace(/^\s*[-*]\s+/gm, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      // Safe minimal inline Markdown renderer: always escape HTML first, then allow strong/code/bullet formatting only
+      function renderSafeRichText(text) {
+        const lines = String(text ?? '').split(/\r?\n/);
+        return lines
+          .map((rawLine) => {
+            const bulletMatch = rawLine.match(/^\s*[-*]\s+(.*)$/);
+            let safe = esc(bulletMatch ? bulletMatch[1] : rawLine);
+            safe = safe.replace(/`([^`]+)`/g, '<code>$1</code>');
+            safe = safe.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+            safe = safe.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+            if (bulletMatch) {
+              return `<span class="seg-list-item">${safe}</span>`;
+            }
+            return safe;
+          })
+          .join('\n');
+      }
+
+      const state = {
+        connected: false,
+        hostCapabilities: {},
+        hostContext: {},
+        projects: [],
+        activeProject: null,
+        sources: [],
+        counts: { all: 0, video: 0, web: 0, doc: 0 },
+        stats: { hits: 0, avoidedCount: 0, avoidedVideoSec: 0, estimatedTokensSaved: 0 },
+        totalStats: { hits: 0, avoidedCount: 0, avoidedVideoSec: 0, estimatedTokensSaved: 0 },
+        searchMode: 'list',
+        query: '',
+        category: 'all',
+        selectedId: null,
+        kbdIndex: -1,
+        usingKeyboard: false,
+        detail: null,
+        detailTab: 'segments',
+        isEditing: false,
+        editDraft: { title: '', summary: '', tags: [] },
+        confirmDelete: false,
+        theme: 'apollo',
+        lang: 'zh',
+        loadingList: false,
+        loadingDetail: false,
+        lastListSig: '',
+        scrollingUntil: 0,
+        lastBlindBox: null,
+        openDropdown: null,
+        receivedToolResult: false,
+        tourCompleted: true,
+        tourAutoChecked: false,
+        tourActive: false,
+        tourStep: 0,
+        scanCandidates: [],
+        scanSelected: new Set(),
+        scanFilter: '',
+        listReqSeq: 0,
+        detailReqSeq: 0,
+      };
+
+      const el = {
+        brandSub: document.getElementById('brandSub'),
+        projectDropdown: document.getElementById('projectDropdown'),
+        projectBtn: document.getElementById('projectBtn'),
+        projectBtnLabel: document.getElementById('projectBtnLabel'),
+        projectMenu: document.getElementById('projectMenu'),
+        themeDropdown: document.getElementById('themeDropdown'),
+        themeBtn: document.getElementById('themeBtn'),
+        themeBtnSwatch: document.getElementById('themeBtnSwatch'),
+        themeBtnLabel: document.getElementById('themeBtnLabel'),
+        themeMenu: document.getElementById('themeMenu'),
+        openBlindBoxBtn: document.getElementById('openBlindBoxBtn'),
+        langToggleBtn: document.getElementById('langToggleBtn'),
+        openUpdateBtn: document.getElementById('openUpdateBtn'),
+        updateModal: document.getElementById('updateModal'),
+        updateModalTitle: document.getElementById('updateModalTitle'),
+        closeUpdateModalBtn: document.getElementById('closeUpdateModalBtn'),
+        updateCurrentText: document.getElementById('updateCurrentText'),
+        updateStatusText: document.getElementById('updateStatusText'),
+        checkUpdateBtn: document.getElementById('checkUpdateBtn'),
+        updateNotesWrap: document.getElementById('updateNotesWrap'),
+        updateNotesTitle: document.getElementById('updateNotesTitle'),
+        updateNotesBody: document.getElementById('updateNotesBody'),
+        openReleaseBtn: document.getElementById('openReleaseBtn'),
+        openGuideBtn: document.getElementById('openGuideBtn'),
+        tourBackdrop: document.getElementById('tourBackdrop'),
+        tourSpotlight: document.getElementById('tourSpotlight'),
+        tourPopover: document.getElementById('tourPopover'),
+        tourStepPill: document.getElementById('tourStepPill'),
+        tourSkipBtn: document.getElementById('tourSkipBtn'),
+        tourTitle: document.getElementById('tourTitle'),
+        tourBody: document.getElementById('tourBody'),
+        tourDots: document.getElementById('tourDots'),
+        tourPrevBtn: document.getElementById('tourPrevBtn'),
+        tourNextBtn: document.getElementById('tourNextBtn'),
+        scanModal: document.getElementById('scanModal'),
+        scanModalTitle: document.getElementById('scanModalTitle'),
+        scanModalDesc: document.getElementById('scanModalDesc'),
+        closeScanModalBtn: document.getElementById('closeScanModalBtn'),
+        scanFilterInput: document.getElementById('scanFilterInput'),
+        scanSelectAllBtn: document.getElementById('scanSelectAllBtn'),
+        scanSelectNoneBtn: document.getElementById('scanSelectNoneBtn'),
+        scanList: document.getElementById('scanList'),
+        scanCustomToggleBtn: document.getElementById('scanCustomToggleBtn'),
+        scanCustomRow: document.getElementById('scanCustomRow'),
+        scanCustomInput: document.getElementById('scanCustomInput'),
+        scanCustomAddBtn: document.getElementById('scanCustomAddBtn'),
+        scanIncludeGithubCb: document.getElementById('scanIncludeGithubCb'),
+        scanIncludeGithubLabel: document.getElementById('scanIncludeGithubLabel'),
+        scanIncludeGithubHint: document.getElementById('scanIncludeGithubHint'),
+        scanSummaryNote: document.getElementById('scanSummaryNote'),
+        runBatchScanBtn: document.getElementById('runBatchScanBtn'),
+        scanBatchResult: document.getElementById('scanBatchResult'),
+        searchInput: document.getElementById('searchInput'),
+        searchModeBadge: document.getElementById('searchModeBadge'),
+        clearSearchBtn: document.getElementById('clearSearchBtn'),
+        scanProjectBtn: document.getElementById('scanProjectBtn'),
+        refreshBtn: document.getElementById('refreshBtn'),
+        categoryChips: document.getElementById('categoryChips'),
+        isolationChip: document.getElementById('isolationChip'),
+        statHits: document.getElementById('statHits'),
+        statAvoided: document.getElementById('statAvoided'),
+        statVideo: document.getElementById('statVideo'),
+        statTokens: document.getElementById('statTokens'),
+        statsNote: document.getElementById('statsNote'),
+        listPane: document.getElementById('listPane'),
+        detailPane: document.getElementById('detailPane'),
+        blindBoxModal: document.getElementById('blindBoxModal'),
+        closeBlindBoxBtn: document.getElementById('closeBlindBoxBtn'),
+        blindBoxCodeInput: document.getElementById('blindBoxCodeInput'),
+        runBlindBoxBtn: document.getElementById('runBlindBoxBtn'),
+        clearBlindBoxBtn: document.getElementById('clearBlindBoxBtn'),
+        blindBoxResult: document.getElementById('blindBoxResult'),
+        toast: document.getElementById('toast'),
+      };
+
+      const esc = (val) =>
+        String(val ?? '').replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        })[ch]);
+
+      function fmtTime(sec) {
+        if (typeof sec !== 'number' || !Number.isFinite(sec) || sec < 0) return '00:00';
+        const total = Math.floor(sec);
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        const p = (n) => String(n).padStart(2, '0');
+        return h > 0 ? `${p(h)}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
+      }
+
+      function fmtDate(iso) {
+        if (!iso || typeof iso !== 'string') return '';
+        const dt = new Date(iso);
+        if (!Number.isFinite(dt.getTime())) return iso.slice(0, 10);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('is-visible');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.remove('is-visible');
+        }, 2600);
+      }
+
+      let appliedHostVars = [];
+      function applyHostContext(ctx) {
+        if (!ctx || typeof ctx !== 'object') return;
+        const prevTheme = state.hostContext.theme;
+        state.hostContext = { ...state.hostContext, ...ctx };
+        const rootStyle = document.documentElement.style;
+        if (ctx.theme === 'dark' || ctx.theme === 'light') {
+          if (prevTheme && prevTheme !== ctx.theme) {
+            // Clear stale host CSS variables so partial updates never leave light backgrounds under dark text
+            for (const oldKey of appliedHostVars) {
+              rootStyle.removeProperty(oldKey);
+            }
+            appliedHostVars = [];
+          }
+          document.documentElement.setAttribute('data-host-theme', ctx.theme);
+        }
+        if (ctx.styles && ctx.styles.variables && typeof ctx.styles.variables === 'object') {
+          for (const [key, value] of Object.entries(ctx.styles.variables)) {
+            if (key.startsWith('--') && typeof value === 'string') {
+              rootStyle.setProperty(key, value);
+              if (!appliedHostVars.includes(key)) appliedHostVars.push(key);
+            }
+          }
+        }
+      }
+
+      function applyTheme(themeId) {
+        const meta = THEME_META.find((t) => t.id === themeId) || THEME_META[0];
+        const tDict = (I18N[state.lang] || I18N.zh).themes[meta.id] || I18N.zh.themes.apollo;
+        state.theme = meta.id;
+        document.documentElement.setAttribute('data-theme', meta.id);
+        el.brandSub.textContent = tr('sub');
+        el.themeBtnLabel.textContent = tDict.short;
+        el.themeBtnSwatch.style.background = meta.dot;
+        renderThemeMenu();
+      }
+
+      function applyStaticI18n() {
+        document.documentElement.lang = state.lang === 'en' ? 'en' : 'zh-CN';
+        el.brandSub.textContent = tr('sub');
+        el.langToggleBtn.textContent = tr('langBtn');
+        el.langToggleBtn.title = tr('langTip');
+        el.openGuideBtn.textContent = tr('guideBtn');
+        el.openGuideBtn.title = tr('guideTip');
+        el.openBlindBoxBtn.textContent = tr('selfCheckBtn');
+        el.openBlindBoxBtn.title = tr('selfCheckTip');
+        el.searchInput.placeholder = tr('searchPlaceholder');
+        el.clearSearchBtn.title = tr('clearSearchTip');
+        el.clearSearchBtn.setAttribute('aria-label', tr('clearSearchTip'));
+        el.scanProjectBtn.textContent = tr('scanBtn');
+        el.scanProjectBtn.title = tr('scanTip');
+        el.refreshBtn.textContent = tr('refreshBtn');
+        el.refreshBtn.title = tr('refreshTip');
+
+        const statLabels = document.querySelectorAll('.stat-label');
+        if (statLabels[0]) statLabels[0].textContent = tr('hits');
+        if (statLabels[1]) statLabels[1].textContent = tr('avoided');
+        if (statLabels[2]) statLabels[2].textContent = tr('videoSaved');
+        if (statLabels[3]) statLabels[3].textContent = tr('estSaved');
+
+        const catKeys = { all: 'catAll', video: 'catVideo', web: 'catWeb', doc: 'catDoc' };
+        el.categoryChips.querySelectorAll('.cat-chip').forEach((btn) => {
+          const cat = btn.getAttribute('data-cat');
+          const countEl = btn.querySelector('.cat-count');
+          const countText = countEl ? countEl.textContent : '0';
+          btn.innerHTML = `${esc(tr(catKeys[cat] || 'catAll'))} <span class="cat-count" data-count="${esc(cat)}">${esc(countText)}</span>`;
+        });
+
+        const bbTitle = document.getElementById('blindBoxTitle');
+        if (bbTitle) bbTitle.textContent = tr('bbTitle');
+        el.closeBlindBoxBtn.textContent = tr('close');
+        const bbDesc = el.blindBoxModal.querySelector('p');
+        if (bbDesc) bbDesc.innerHTML = tr('bbDesc');
+        el.runBlindBoxBtn.textContent = tr('bbRun');
+        el.clearBlindBoxBtn.textContent = tr('bbClear');
+        el.tourSkipBtn.textContent = tr('tourSkip');
+        el.tourPrevBtn.textContent = tr('tourPrev');
+        el.tourNextBtn.textContent = state.tourStep >= getTourSteps().length - 1 ? tr('tourDone') : tr('tourNext');
+        el.updateModalTitle.textContent = tr('updateTitle');
+        el.closeUpdateModalBtn.textContent = tr('close');
+        el.checkUpdateBtn.textContent = tr('updateCheckBtn');
+        el.updateNotesTitle.textContent = tr('updateNotesTitle');
+        el.openReleaseBtn.textContent = tr('updateOpenRelease');
+        if (!state.updateCheckedOnce) {
+          el.updateStatusText.textContent = tr('updateHintIdle');
+        }
+        el.scanModalTitle.textContent = tr('scanModalTitle');
+        el.scanModalDesc.innerHTML = tr('scanModalDesc');
+        el.closeScanModalBtn.textContent = tr('close');
+        el.scanFilterInput.placeholder = tr('scanFilterPh');
+        el.scanSelectAllBtn.textContent = tr('scanSelectAll');
+        el.scanSelectNoneBtn.textContent = tr('scanSelectNone');
+        el.scanCustomToggleBtn.textContent = tr('scanCustomToggle');
+        el.scanCustomAddBtn.textContent = tr('scanCustomAdd');
+        el.scanIncludeGithubLabel.textContent = tr('scanGithubLabel');
+        el.scanIncludeGithubHint.textContent = el.scanIncludeGithubCb.checked ? tr('scanGithubHintOn') : tr('scanGithubHintOff');
+        el.scanSummaryNote.textContent = tr('scanPrivacyNote');
+        if (state.scanCandidates.length > 0) renderScanList();
+        else el.runBatchScanBtn.textContent = tr('scanRunBtn')(state.scanSelected.size);
+      }
+
+      function applyLanguage(lang) {
+        state.lang = lang === 'en' ? 'en' : 'zh';
+        applyStaticI18n();
+        applyTheme(state.theme);
+        renderProjectMenu();
+        renderList(true);
+        renderDetail();
+        renderBlindBoxResult();
+        if (state.tourActive) {
+          renderTourStep(state.tourStep);
+        }
+      }
+
+      /* ============ SEP-1865 (2026-01-26) Zero-Dependency MCP Apps Bridge ============ */
+      const bridge = (function createBridge() {
+        let nextId = 1;
+        const pending = new Map();
+        const handlers = {
+          toolinput: null,
+          toolresult: null,
+          toolcancelled: null,
+          hostcontextchanged: null,
+        };
+
+        function post(msg) {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage(msg, '*');
+          }
+        }
+
+        function request(method, params, timeoutMs = 15000) {
+          return new Promise((resolve, reject) => {
+            const id = nextId++;
+            const timer = setTimeout(() => {
+              pending.delete(id);
+              reject(new Error(`Host request timeout: ${method}`));
+            }, timeoutMs);
+            pending.set(id, { resolve, reject, timer });
+            post({ jsonrpc: '2.0', id, method, params });
+          });
+        }
+
+        function notify(method, params) {
+          post({ jsonrpc: '2.0', method, params });
+        }
+
+        function onMessage(event) {
+          if (window.parent && window.parent !== window && event.source !== window.parent) {
+            return;
+          }
+          const msg = event.data;
+          if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return;
+
+          // Response to an outgoing request
+          if (Object.prototype.hasOwnProperty.call(msg, 'id') && !msg.method) {
+            const entry = pending.get(msg.id);
+            if (!entry) return;
+            pending.delete(msg.id);
+            clearTimeout(entry.timer);
+            if (msg.error) {
+              const err = new Error(msg.error.message || 'Host RPC error');
+              err.code = msg.error.code;
+              entry.reject(err);
+            } else {
+              entry.resolve(msg.result);
+            }
+            return;
+          }
+
+          // Incoming ping request from host
+          if (msg.method === 'ping' && Object.prototype.hasOwnProperty.call(msg, 'id')) {
+            post({ jsonrpc: '2.0', id: msg.id, result: {} });
+            return;
+          }
+
+          // Host notifications
+          switch (msg.method) {
+            case 'ui/notifications/tool-input':
+              if (handlers.toolinput) handlers.toolinput(msg.params || {});
+              break;
+            case 'ui/notifications/tool-result':
+              if (handlers.toolresult) handlers.toolresult(msg.params || {});
+              break;
+            case 'ui/notifications/tool-cancelled':
+              if (handlers.toolcancelled) handlers.toolcancelled(msg.params || {});
+              break;
+            case 'ui/notifications/host-context-changed':
+              if (handlers.hostcontextchanged) handlers.hostcontextchanged(msg.params || {});
+              break;
+            default:
+              break;
+          }
+        }
+
+        window.addEventListener('message', onMessage);
+
+        async function connect() {
+          const result = await request('ui/initialize', {
+            protocolVersion: '2026-01-26',
+            appInfo: { name: 'media-memory', version: '0.3.0' },
+            appCapabilities: {},
+          }, 8000);
+          state.connected = true;
+          state.hostCapabilities = (result && result.hostCapabilities) || {};
+          if (result && result.hostContext) {
+            applyHostContext(result.hostContext);
+          }
+          notify('ui/notifications/initialized', {});
+          return result;
+        }
+
+        function callServerTool(name, args, timeoutMs = 15000) {
+          return request('tools/call', { name, arguments: args || {} }, timeoutMs);
+        }
+
+        function updateModelContext(content) {
+          return request('ui/update-model-context', { content });
+        }
+
+        function sendMessage(content) {
+          return request('ui/message', { role: 'user', content });
+        }
+
+        function openLink(url) {
+          return request('ui/open-link', { url });
+        }
+
+        function sendSizeChanged(width, height) {
+          notify('ui/notifications/size-changed', { width, height });
+        }
+
+        return {
+          handlers,
+          connect,
+          request,
+          callServerTool,
+          updateModelContext,
+          sendMessage,
+          openLink,
+          sendSizeChanged,
+        };
+      })();
+
+      function parseToolResult(res) {
+        if (!res) return null;
+        if (res.isError) {
+          const errText = res.content && res.content[0] && res.content[0].text;
+          throw new Error(errText || '工具调用失败');
+        }
+        if (res.structuredContent && typeof res.structuredContent === 'object') {
+          return res.structuredContent;
+        }
+        const txt = res.content && res.content[0] && res.content[0].text;
+        if (typeof txt === 'string') {
+          try { return JSON.parse(txt); } catch { return null; }
+        }
+        return null;
+      }
+
+      async function callAppTool(name, args, timeoutMs = 15000) {
+        if (!state.connected) throw new Error('尚未连接到宿主服务');
+        const res = await bridge.callServerTool(name, args, timeoutMs);
+        return parseToolResult(res);
+      }
+
+      /* ============ Custom Dropdown Menus ============ */
+      function closeDropdowns() {
+        state.openDropdown = null;
+        el.projectMenu.classList.remove('is-open');
+        el.themeMenu.classList.remove('is-open');
+        el.projectBtn.setAttribute('aria-expanded', 'false');
+        el.themeBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function toggleDropdown(kind) {
+        const next = state.openDropdown === kind ? null : kind;
+        closeDropdowns();
+        if (!next) return;
+        state.openDropdown = next;
+        if (next === 'project') {
+          el.projectMenu.classList.add('is-open');
+          el.projectBtn.setAttribute('aria-expanded', 'true');
+        } else if (next === 'theme') {
+          el.themeMenu.classList.add('is-open');
+          el.themeBtn.setAttribute('aria-expanded', 'true');
+        }
+      }
+
+      function renderProjectMenu() {
+        const current = state.projects.find((p) => p.projectKey === state.activeProject);
+        el.projectBtnLabel.textContent = current
+          ? `${current.isBlindBox ? tr('demoPrefix') : ''}${current.label} (${current.sourceCount})`
+          : tr('noProjects');
+        el.isolationChip.textContent = current ? tr('isolated') : tr('isolatedEmpty');
+        el.isolationChip.title = current ? `${current.projectKey}` : tr('isolatedEmpty');
+        el.scanProjectBtn.style.display = 'inline-flex';
+
+        if (state.projects.length === 0) {
+          el.projectMenu.innerHTML = `<div style="padding:10px;font-size:12px;opacity:0.75;">${esc(tr('emptyProjectHint'))}</div>`;
+          return;
+        }
+        el.projectMenu.innerHTML = state.projects
+          .map((p) => {
+            const sel = p.projectKey === state.activeProject ? ' is-selected' : '';
+            const prefix = p.isBlindBox ? tr('demoPrefix') : '';
+            const metaText = state.lang === 'en' ? `${p.sourceCount}` : `${p.sourceCount} 条`;
+            return `<button type="button" class="dd-option${sel}" role="option" aria-selected="${p.projectKey === state.activeProject}" data-project="${esc(p.projectKey)}">
+              <span class="dd-option-left"><span class="dd-option-text">${esc(prefix + p.label)}</span></span>
+              <span class="dd-option-meta">${metaText}</span>
+            </button>`;
+          })
+          .join('');
+      }
+
+      function renderThemeMenu() {
+        const tDict = (I18N[state.lang] || I18N.zh).themes;
+        el.themeMenu.innerHTML = THEME_META.map((t) => {
+          const sel = t.id === state.theme ? ' is-selected' : '';
+          const label = (tDict[t.id] && tDict[t.id].label) || t.id;
+          return `<button type="button" class="dd-option${sel}" role="option" aria-selected="${t.id === state.theme}" data-theme-id="${t.id}">
+            <span class="dd-option-left"><span class="swatch-dot" style="background:${t.dot}"></span><span class="dd-option-text">${esc(label)}</span></span>
+            <span class="dd-option-meta">${t.id === state.theme ? esc(tr('currentTag')) : ''}</span>
+          </button>`;
+        }).join('');
+      }
+
+      /* ============ Rendering Helpers ============ */
+      function renderTimelineHtml(timeline, compact) {
+        if (!timeline || !timeline.totalSec || !Array.isArray(timeline.segments) || timeline.segments.length === 0) {
+          return '';
+        }
+        const pct = Math.round((timeline.coverageRatio || 0) * 100);
+        const bars = timeline.segments
+          .map((seg) => {
+            const cls = seg.status === 'watched' ? 'is-watched' : 'is-missing';
+            const tip = `${seg.status === 'watched' ? tr('tlWatched') : tr('tlMissing')} ${fmtTime(seg.startSec)}–${fmtTime(seg.endSec)}`;
+            return `<div class="timeline-seg ${cls}" style="width:${Math.max(seg.widthPct, 0.8)}%" title="${esc(tip)}"></div>`;
+          })
+          .join('');
+        const watchedSummary = timeline.watchedIntervals.length
+          ? timeline.watchedIntervals.map((iv) => `${fmtTime(iv.startSec)}–${fmtTime(iv.endSec)}`).join(' · ')
+          : tr('tlNoneWatched');
+        const missingSummary = timeline.missingIntervals.length
+          ? timeline.missingIntervals.map((iv) => `${fmtTime(iv.startSec)}–${fmtTime(iv.endSec)}`).join(' · ')
+          : tr('tlNoneMissing');
+
+        if (compact) {
+          return `<div class="timeline-box">
+            <div class="timeline-track" role="img" aria-label="${esc(tr('tlTitle'))} ${pct}%">${bars}</div>
+            <div class="timeline-legend">
+              <span>${esc(tr('tlWatched'))} ${pct}% · ${esc(watchedSummary)}</span>
+              <span>${timeline.missingIntervals.length ? esc(tr('tlMissing')) + ' ' + esc(missingSummary) : esc(tr('tlFull'))}</span>
+            </div>
+          </div>`;
+        }
+        return `<div class="sub-card">
+          <div class="sub-card-title">
+            <span>${esc(tr('tlTitle'))} · ${pct}%${timeline.durationKnown ? '' : esc(tr('tlEstSuffix'))}</span>
+            <span>${esc(fmtTime(timeline.totalSec))}</span>
+          </div>
+          <div class="timeline-track" style="height:12px" role="img" aria-label="${esc(tr('tlTitle'))} ${pct}%">${bars}</div>
+          <div class="timeline-legend"><span>${esc(tr('tlRemembered'))}${esc(watchedSummary)}</span><span>${esc(tr('tlPending'))}${esc(missingSummary)}</span></div>
+        </div>`;
+      }
+
+      function fmtCompactTokens(n) {
+        const val = Math.max(0, Math.round(Number(n) || 0));
+        if (val >= 10000) return `~${(val / 1000).toFixed(1)}k`;
+        if (val >= 1000) return `~${(val / 1000).toFixed(2)}k`;
+        return `~${val}`;
+      }
+
+      function fmtDurationHuman(sec) {
+        const total = Math.max(0, Math.round(Number(sec) || 0));
+        if (state.lang === 'en') {
+          if (total === 0) return '0s';
+          if (total < 60) return `${total}s`;
+          const h = Math.floor(total / 3600);
+          const m = Math.floor((total % 3600) / 60);
+          const s = total % 60;
+          if (h > 0) return `${h}h ${m}m`;
+          return s > 0 ? `${m}m ${s}s` : `${m}m`;
+        }
+        if (total === 0) return '0 秒';
+        if (total < 60) return `${total} 秒`;
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        if (h > 0) return `${h} 时 ${m} 分`;
+        return s > 0 ? `${m} 分 ${s} 秒` : `${m} 分钟`;
+      }
+
+      function renderStats() {
+        const s = state.stats && state.stats.hits > 0 ? state.stats : (state.totalStats || state.stats || {});
+        const isGlobal = !(state.stats && state.stats.hits > 0) && Boolean(state.totalStats && state.totalStats.hits > 0);
+        const hits = Number(s.hits || 0);
+        const avoided = Number(s.avoidedCount || 0);
+        const videoSec = Number(s.avoidedVideoSec || 0);
+        const tokens = Number(s.estimatedTokensSaved || 0);
+
+        el.statHits.textContent = state.lang === 'en' ? `${hits}` : `${hits} 次`;
+        el.statAvoided.textContent = state.lang === 'en' ? `${avoided}` : `${avoided} 份`;
+        el.statVideo.textContent = fmtDurationHuman(videoSec);
+        el.statTokens.textContent = fmtCompactTokens(tokens);
+        el.statsNote.textContent = hits === 0
+          ? tr('noteZero')
+          : isGlobal
+            ? tr('noteGlobal')
+            : tr('noteProject');
+      }
+
+      function renderCounts() {
+        renderStats();
+        ['all', 'video', 'web', 'doc'].forEach((cat) => {
+          const badge = el.categoryChips.querySelector(`[data-count="${cat}"]`);
+          if (badge) badge.textContent = String(state.counts[cat] || 0);
+        });
+        el.categoryChips.querySelectorAll('.cat-chip').forEach((btn) => {
+          const active = btn.getAttribute('data-cat') === state.category;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-selected', String(active));
+        });
+        const hasQuery = Boolean(state.query && state.query.trim());
+        el.clearSearchBtn.classList.toggle('is-visible', hasQuery);
+        if (hasQuery && (state.searchMode === 'like' || state.searchMode === 'fts5')) {
+          el.searchModeBadge.textContent = state.searchMode === 'like' ? tr('modeLike') : tr('modeFts');
+          el.searchModeBadge.classList.add('is-visible');
+        } else {
+          el.searchModeBadge.textContent = '';
+          el.searchModeBadge.classList.remove('is-visible');
+        }
+      }
+
+      function computeListSignature() {
+        return JSON.stringify(
+          state.sources.map((s) => [
+            s.sourceId,
+            s.title,
+            s.summary,
+            s.matchSnippet || '',
+            s.updatedAt,
+            s.tags,
+            s.timeline ? s.timeline.coverageRatio : null,
+          ])
+        );
+      }
+
+      function updateCardSelectionClasses() {
+        const cards = el.listPane.querySelectorAll('.mem-card');
+        cards.forEach((card, idx) => {
+          const id = card.getAttribute('data-id');
+          card.classList.toggle('is-selected', id === state.selectedId);
+          card.classList.toggle('is-kbd-focus', state.usingKeyboard && idx === state.kbdIndex);
+        });
+      }
+
+      function renderList(force = false) {
+        renderCounts();
+        const sig = `${state.activeProject}|${state.query}|${state.category}|${state.loadingList}|${computeListSignature()}`;
+        if (!force && sig === state.lastListSig) {
+          updateCardSelectionClasses();
+          return;
+        }
+        state.lastListSig = sig;
+        const savedScrollTop = el.listPane.scrollTop;
+
+        if (state.loadingList && state.sources.length === 0) {
+          el.listPane.innerHTML = `<div class="empty-state"><h3>${esc(tr('loadingListTitle'))}</h3><p>${esc(tr('loadingListDesc'))}</p></div>`;
+          return;
+        }
+
+        if (state.sources.length === 0) {
+          let title = tr('emptyAllTitle');
+          let msg = tr('emptyAllDesc');
+          let ctaLabel = tr('selfCheckBtn');
+          if (state.query) {
+            title = tr('emptyQueryTitle');
+            msg = state.lang === 'en'
+              ? `No memories matching "${esc(state.query)}" in this project.`
+              : `当前项目里没有找到包含「${esc(state.query)}」的记忆，换个词试试，或点右上角切换其他项目。`;
+          } else if (state.category === 'video') {
+            title = tr('emptyVideoTitle');
+            msg = tr('emptyVideoDesc');
+            ctaLabel = tr('emptyVideoCta');
+          } else if (state.category === 'web') {
+            title = tr('emptyWebTitle');
+            msg = tr('emptyWebDesc');
+          } else if (state.category === 'doc') {
+            title = tr('emptyDocTitle');
+            msg = tr('emptyDocDesc');
+          }
+          el.listPane.innerHTML = `<div class="empty-state">
+            <h3>${title}</h3>
+            <p>${msg}</p>
+            <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
+              <button type="button" class="btn btn-accent" data-action="open-scan">${esc(tr('scanEmptyCta'))}</button>
+              <button type="button" class="btn btn-sec" style="color:var(--fg-main);background:var(--bg-card);" data-action="open-blindbox">${esc(ctaLabel)}</button>
+            </div>
+          </div>`;
+          return;
+        }
+
+        el.listPane.innerHTML = state.sources
+          .map((item, idx) => {
+            const sel = item.sourceId === state.selectedId ? ' is-selected' : '';
+            const kbd = idx === state.kbdIndex && state.usingKeyboard ? ' is-kbd-focus' : '';
+            const snippet = stripMarkdownPlain(item.matchSnippet || item.summary || item.canonicalUrl || '');
+            const tags = Array.isArray(item.tags) ? item.tags.slice(0, 4) : [];
+            const kindText = platformLabel(item.platform, item.category);
+            return `<article class="mem-card${sel}${kbd}" data-id="${esc(item.sourceId)}" data-index="${idx}" role="button" tabindex="0">
+              <div class="card-head">
+                <div class="card-title">${esc(item.title || item.sourceId)}</div>
+                <span class="kind-badge">${esc(kindText)}</span>
+              </div>
+              <div class="card-snippet">${esc(snippet)}</div>
+              ${item.timeline ? renderTimelineHtml(item.timeline, true) : ''}
+              <div class="card-foot">
+                <div class="tag-list">${tags.map((tg) => `<span class="tag">${esc(tg)}</span>`).join('')}</div>
+                <span class="card-date">${esc(fmtDate(item.updatedAt))}</span>
+              </div>
+            </article>`;
+          })
+          .join('');
+
+        // Keep scrollTop stable across re-renders
+        el.listPane.scrollTop = savedScrollTop;
+      }
+
+      function canUseUpdateContext() {
+        return Boolean(state.hostCapabilities && state.hostCapabilities.updateModelContext);
+      }
+
+      function canUseSendMessage() {
+        return Boolean(state.hostCapabilities && state.hostCapabilities.message);
+      }
+
+      function canOpenExternalLink(url) {
+        return Boolean(
+          url &&
+            /^https?:\/\//i.test(url) &&
+            state.hostCapabilities &&
+            state.hostCapabilities.openLinks
+        );
+      }
+
+      function renderDetail() {
+        if (state.loadingDetail && !state.detail) {
+          el.detailPane.innerHTML = `<div class="empty-state"><h3>${esc(tr('loadingDetailTitle'))}</h3></div>`;
+          return;
+        }
+        const detail = state.detail;
+        if (!detail || !detail.found || !detail.source) {
+          el.detailPane.innerHTML = `<div class="empty-state">
+            <h3>${esc(tr('detailEmptyTitle'))}</h3>
+            <p>${esc(tr('detailEmptyDesc'))}</p>
+          </div>`;
+          return;
+        }
+
+        const src = detail.source;
+        const canCite = canUseUpdateContext();
+        const canAsk = canUseSendMessage();
+        const rawUrl = src.canonicalUrl || '';
+        const isHttp = /^https?:\/\//i.test(rawUrl);
+        const isBlindBoxUrl = /^https?:\/\/blindbox\.local\//i.test(rawUrl);
+        const isLocal = /^file:\/\//i.test(rawUrl);
+        const showOpenBtn = (isHttp && !isBlindBoxUrl && canOpenExternalLink(rawUrl)) || isLocal;
+
+        let actionsHtml = '';
+        if (canCite) {
+          actionsHtml += `<button type="button" class="btn btn-accent btn-sm" data-action="cite">${esc(tr('cite'))}</button>`;
+        }
+        if (canAsk) {
+          actionsHtml += `<button type="button" class="btn btn-panel btn-sm" data-action="ask">${esc(tr('ask'))}</button>`;
+        }
+        if (showOpenBtn) {
+          actionsHtml += `<button type="button" class="btn btn-panel btn-sm" data-action="open-link">${esc(isLocal ? tr('openFile') : tr('openLink'))}</button>`;
+        }
+        actionsHtml += `<button type="button" class="btn btn-panel btn-sm" data-action="toggle-edit">${esc(state.isEditing ? tr('cancelEdit') : tr('edit'))}</button>`;
+        actionsHtml += `<button type="button" class="btn btn-danger btn-sm" data-action="ask-delete">${esc(tr('del'))}</button>`;
+
+        let bodyHtml = '';
+
+        if (state.confirmDelete) {
+          bodyHtml += `<div class="confirm-bar">
+            <span>${esc(tr('confirmDelText'))}</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-panel btn-sm" data-action="cancel-delete">${esc(tr('cancel'))}</button>
+              <button type="button" class="btn btn-danger btn-sm" data-action="confirm-delete">${esc(tr('confirmDel'))}</button>
+            </div>
+          </div>`;
+        }
+
+        if (state.isEditing) {
+          bodyHtml += `<div class="sub-card">
+            <div class="sub-card-title"><span>${esc(tr('editHeading'))}</span></div>
+            <form class="edit-form" id="editForm">
+              <div>
+                <label class="field-label" for="editTitle">${esc(tr('fieldTitle'))}</label>
+                <input id="editTitle" class="field-input" type="text" value="${esc(state.editDraft.title)}" />
+              </div>
+              <div>
+                <label class="field-label" for="editSummary">${esc(tr('fieldSummary'))}</label>
+                <textarea id="editSummary" class="field-textarea">${esc(state.editDraft.summary)}</textarea>
+              </div>
+              <div>
+                <label class="field-label" for="editTagInput">${esc(tr('fieldTags'))}</label>
+                <div class="tag-editor-wrap" id="tagEditorWrap">
+                  ${state.editDraft.tags
+                    .map(
+                      (t, i) => `<span class="edit-tag-chip">${esc(t)}<button type="button" data-remove-tag="${i}" aria-label="Remove ${esc(t)}">×</button></span>`
+                    )
+                    .join('')}
+                  <input id="editTagInput" class="tag-inline-input" type="text" placeholder="${esc(tr('tagPlaceholder'))}" />
+                </div>
+              </div>
+              <div style="display:flex;justify-content:flex-end;gap:6px;">
+                <button type="button" class="btn btn-panel btn-sm" data-action="toggle-edit">${esc(tr('cancel'))}</button>
+                <button type="submit" class="btn btn-accent btn-sm">${esc(tr('saveChanges'))}</button>
+              </div>
+            </form>
+          </div>`;
+        }
+
+        if (detail.timeline) {
+          bodyHtml += renderTimelineHtml(detail.timeline, false);
+        }
+
+        const segCount = src.segmentCount || detail.segments.length;
+        const segCountLabel = state.lang === 'en' ? `${segCount} segments` : `共 ${segCount} 段笔记`;
+        if (src.summary && !state.isEditing) {
+          bodyHtml += `<div class="sub-card">
+            <div class="sub-card-title"><span>${esc(tr('summaryHeading'))}</span><span>${esc(segCountLabel)}</span></div>
+            <div class="seg-content">${renderSafeRichText(src.summary)}</div>
+          </div>`;
+        }
+
+        const segsTabActive = state.detailTab === 'segments';
+        bodyHtml += `<div class="sub-card">
+          <div class="sub-card-title">
+            <span>${esc(tr('notesHeading'))}</span>
+            <div class="pill-tabs" role="tablist">
+              <button type="button" class="pill-tab${segsTabActive ? ' is-active' : ''}" data-detail-tab="segments">${esc(tr('tabSegs'))}</button>
+              <button type="button" class="pill-tab${!segsTabActive ? ' is-active' : ''}" data-detail-tab="markdown" title="${esc(tr('tabRawTip'))}">${esc(tr('tabRaw'))}</button>
+            </div>
+          </div>
+          ${
+            segsTabActive
+              ? detail.segments.length > 0
+                ? detail.segments
+                    .map((seg) => {
+                      const hasRange = seg.startSec !== null && seg.endSec !== null;
+                      return `<div class="seg-item">
+                        <div class="seg-head">
+                          <span>${esc(seg.heading || 'Segment')}</span>
+                          ${hasRange ? `<span class="seg-time">${esc(fmtTime(seg.startSec))}–${esc(fmtTime(seg.endSec))}</span>` : ''}
+                        </div>
+                        <div class="seg-content">${renderSafeRichText(seg.content)}</div>
+                      </div>`;
+                    })
+                    .join('')
+                : `<div class="seg-content" style="opacity:0.7;">${esc(tr('noSegs'))}</div>`
+              : `<pre class="md-pre">${esc(detail.archiveMarkdown || '')}</pre>`
+          }
+        </div>`;
+
+        function decodeLocalPathDisplay(url) {
+          const raw = String(url || '').replace(/^file:\/\//i, '');
+          try {
+            return decodeURIComponent(raw);
+          } catch {
+            return raw;
+          }
+        }
+        const readablePath = isLocal ? decodeLocalPathDisplay(src.canonicalUrl) : (src.canonicalUrl || '');
+        el.detailPane.innerHTML = `
+          <header class="detail-header">
+            <div class="detail-title-row">
+              <h1 class="detail-title">${esc(src.title || src.sourceId)}</h1>
+              <span class="kind-badge">${esc(platformLabel(src.platform, src.category))}</span>
+            </div>
+            <div class="detail-meta" title="ID: ${esc(src.sourceId)}">${esc(readablePath)}<br/>${esc(tr('updatedAt'))}${esc(fmtDate(src.updatedAt))}</div>
+            ${src.tags && src.tags.length ? `<div class="tag-list">${src.tags.map((tg) => `<span class="tag">${esc(tg)}</span>`).join('')}</div>` : ''}
+            <div class="detail-actions">${actionsHtml}</div>
+          </header>
+          <div class="detail-body">${bodyHtml}</div>
+        `;
+      }
+
+      function renderBlindBoxResult() {
+        const res = state.lastBlindBox;
+        if (!res) {
+          el.blindBoxResult.innerHTML = '';
+          return;
+        }
+        el.blindBoxResult.innerHTML = `
+          <div style="font-size:12px;font-weight:700;color:${res.ok ? 'var(--ok-fg)' : 'var(--err-fg)'};">
+            ${esc(res.ok ? tr('bbAllOk') : tr('bbSomeFail'))}
+          </div>
+          ${res.steps
+            .map(
+              (s) => `<div class="step-row">
+                <span class="step-badge ${s.passed ? 'is-pass' : 'is-fail'}">${esc(s.passed ? tr('bbPass') : tr('bbFail'))}</span>
+                <div style="min-width:0;">
+                  <div style="font-weight:700;">${esc(s.label)}</div>
+                  <div style="color:var(--fg-panel-muted);margin-top:2px;">${esc(s.detail)}</div>
+                </div>
+              </div>`
+            )
+            .join('')}
+          <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:2px;">
+            <button type="button" class="btn btn-panel btn-sm" id="jumpBlindBoxBtn">${esc(tr('bbJump'))}</button>
+          </div>
+        `;
+        const jumpBtn = document.getElementById('jumpBlindBoxBtn');
+        if (jumpBtn) {
+          jumpBtn.addEventListener('click', async () => {
+            closeModal(el.blindBoxModal);
+            await reloadProjects(res.projectKey, res.sourceId);
+          });
+        }
+      }
+
+      /* ============ Data Loading ============ */
+      function applySnapshot(snapshot) {
+        if (!snapshot || typeof snapshot !== 'object') return;
+        state.projects = Array.isArray(snapshot.projects) ? snapshot.projects : [];
+        state.activeProject = snapshot.activeProject || (state.projects[0] && state.projects[0].projectKey) || null;
+        if (snapshot.filters) {
+          if (typeof snapshot.filters.query === 'string') {
+            state.query = snapshot.filters.query;
+            el.searchInput.value = state.query;
+          }
+          if (snapshot.filters.category) {
+            state.category = snapshot.filters.category;
+          }
+        }
+        if (snapshot.stats) state.stats = snapshot.stats;
+        if (snapshot.totalStats) state.totalStats = snapshot.totalStats;
+        state.counts = snapshot.counts || { all: 0, video: 0, web: 0, doc: 0 };
+        state.searchMode = snapshot.searchMode || 'list';
+        state.sources = Array.isArray(snapshot.sources) ? snapshot.sources : [];
+        if (snapshot.preferences) {
+          if (snapshot.preferences.lang === 'zh' || snapshot.preferences.lang === 'en') {
+            state.lang = snapshot.preferences.lang;
+          }
+          applyStaticI18n();
+          if (snapshot.preferences.theme) {
+            applyTheme(snapshot.preferences.theme);
+          }
+          state.tourCompleted = snapshot.preferences.tourCompleted === true;
+        }
+        if (snapshot.selectedDetail && snapshot.selectedDetail.found) {
+          state.detail = snapshot.selectedDetail;
+          state.selectedId = snapshot.selectedDetail.source.sourceId;
+        } else if (state.sources.length > 0) {
+          state.selectedId = state.sources[0].sourceId;
+          state.detail = null;
+        } else {
+          state.selectedId = null;
+          state.detail = null;
+        }
+        state.kbdIndex = state.sources.findIndex((s) => s.sourceId === state.selectedId);
+        state.isEditing = false;
+        state.confirmDelete = false;
+        renderProjectMenu();
+        renderList(true);
+        renderDetail();
+        if (!state.tourAutoChecked) {
+          state.tourAutoChecked = true;
+          if (!state.tourCompleted) {
+            setTimeout(() => {
+              if (!state.tourActive && !el.blindBoxModal.classList.contains('is-open')) {
+                startTour(0);
+              }
+            }, 180);
+          }
+        }
+      }
+
+      async function reloadProjects(preferredProject = null, preferredSourceId = null) {
+        try {
+          const data = await callAppTool('app_list_projects', {});
+          state.projects = Array.isArray(data.projects) ? data.projects : [];
+          if (data.totalStats) state.totalStats = data.totalStats;
+          if (data.preferences) {
+            if (data.preferences.lang === 'zh' || data.preferences.lang === 'en') {
+              state.lang = data.preferences.lang;
+              applyStaticI18n();
+            }
+            if (data.preferences.theme) applyTheme(data.preferences.theme);
+            if (typeof data.preferences.tourCompleted === 'boolean') {
+              state.tourCompleted = data.preferences.tourCompleted;
+            }
+          }
+          if (preferredProject && state.projects.some((p) => p.projectKey === preferredProject)) {
+            state.activeProject = preferredProject;
+          } else if (!state.projects.some((p) => p.projectKey === state.activeProject)) {
+            state.activeProject = state.projects[0] ? state.projects[0].projectKey : null;
+          }
+          renderProjectMenu();
+          return await reloadSources(preferredSourceId);
+        } catch (err) {
+          showToast(err.message || '读取项目列表失败');
+          return false;
+        }
+      }
+
+      async function reloadSources(preferredSourceId = null) {
+        if (!state.activeProject) {
+          state.sources = [];
+          state.counts = { all: 0, video: 0, web: 0, doc: 0 };
+          state.searchMode = 'empty';
+          state.selectedId = null;
+          state.detail = null;
+          renderList(true);
+          renderDetail();
+          return true;
+        }
+        const reqSeq = ++state.listReqSeq;
+        const reqProject = state.activeProject;
+        state.loadingList = true;
+        try {
+          const data = await callAppTool('app_list_sources', {
+            project: reqProject,
+            query: state.query,
+            category: state.category,
+            limit: 500,
+          });
+          if (reqSeq !== state.listReqSeq || state.activeProject !== reqProject) return false;
+          state.sources = Array.isArray(data.sources) ? data.sources : [];
+          state.counts = data.counts || { all: 0, video: 0, web: 0, doc: 0 };
+          if (data.stats) state.stats = data.stats;
+          if (data.totalStats) state.totalStats = data.totalStats;
+          state.searchMode = data.mode || 'list';
+
+          const targetId =
+            preferredSourceId && state.sources.some((s) => s.sourceId === preferredSourceId)
+              ? preferredSourceId
+              : state.sources.some((s) => s.sourceId === state.selectedId)
+                ? state.selectedId
+                : state.sources[0]
+                  ? state.sources[0].sourceId
+                  : null;
+
+          state.selectedId = targetId;
+          state.kbdIndex = state.sources.findIndex((s) => s.sourceId === targetId);
+          state.loadingList = false;
+          renderList(false);
+
+          if (targetId) {
+            await loadDetail(targetId);
+          } else {
+            state.detail = null;
+            renderDetail();
+          }
+          return true;
+        } catch (err) {
+          if (reqSeq === state.listReqSeq) {
+            state.loadingList = false;
+            showToast(err.message || '加载列表失败');
+          }
+          return false;
+        }
+      }
+
+      async function loadDetail(sourceId) {
+        if (!state.activeProject || !sourceId) return;
+        const reqSeq = ++state.detailReqSeq;
+        const reqProject = state.activeProject;
+        state.loadingDetail = true;
+        try {
+          const data = await callAppTool('app_get_source_detail', {
+            project: reqProject,
+            sourceId,
+          });
+          if (reqSeq === state.detailReqSeq && state.activeProject === reqProject && state.selectedId === sourceId) {
+            state.detail = data;
+            state.isEditing = false;
+            state.confirmDelete = false;
+            state.loadingDetail = false;
+            renderDetail();
+          }
+        } catch (err) {
+          if (reqSeq === state.detailReqSeq && state.activeProject === reqProject) {
+            state.loadingDetail = false;
+            showToast(err.message || '加载详情失败');
+          }
+        }
+      }
+
+      async function selectSource(sourceId, idx = -1, allowScroll = false) {
+        if (!sourceId) return;
+        state.selectedId = sourceId;
+        state.kbdIndex = idx >= 0 ? idx : state.sources.findIndex((s) => s.sourceId === sourceId);
+        // Never scroll on hover; explicit keyboard navigation always reveals focused card
+        updateCardSelectionClasses();
+        if (allowScroll && state.kbdIndex >= 0) {
+          const card = el.listPane.querySelector(`.mem-card[data-index="${state.kbdIndex}"]`);
+          if (card) card.scrollIntoView({ block: 'nearest' });
+        }
+        await loadDetail(sourceId);
+      }
+
+      /* ============ Event Wiring ============ */
+      el.projectBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleDropdown('project');
+      });
+      el.themeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleDropdown('theme');
+      });
+      function getModalFocusables(modalEl) {
+        if (!modalEl) return [];
+        const nodes = Array.from(
+          modalEl.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
+        );
+        return nodes.filter((node) => {
+          if (!node || typeof node.getBoundingClientRect !== 'function') return false;
+          const style = getComputedStyle(node);
+          if (style.display === 'none' || style.visibility === 'hidden') return false;
+          const r = node.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        });
+      }
+
+      function openModal(modalEl) {
+        if (!modalEl) return;
+        if (!modalEl.classList.contains('is-open')) {
+          modalEl._prevFocus = document.activeElement;
+        }
+        modalEl.classList.add('is-open');
+        requestAnimationFrame(() => {
+          if (!modalEl.classList.contains('is-open')) return;
+          const focusables = getModalFocusables(modalEl);
+          const preferred = focusables.find((n) => n.tagName === 'INPUT' || n.tagName === 'TEXTAREA') || focusables[0];
+          if (preferred && typeof preferred.focus === 'function') {
+            try {
+              preferred.focus({ preventScroll: true });
+            } catch {
+              preferred.focus();
+            }
+          }
+        });
+      }
+
+      function closeModal(modalEl) {
+        if (!modalEl) return;
+        const wasOpen = modalEl.classList.contains('is-open');
+        modalEl.classList.remove('is-open');
+        const prev = modalEl._prevFocus;
+        modalEl._prevFocus = null;
+        if (wasOpen && prev && document.contains(prev) && typeof prev.focus === 'function') {
+          try {
+            prev.focus({ preventScroll: true });
+          } catch {
+            prev.focus();
+          }
+        }
+      }
+
+      function getOpenModal() {
+        if (el.updateModal.classList.contains('is-open')) return el.updateModal;
+        if (el.scanModal.classList.contains('is-open')) return el.scanModal;
+        if (el.blindBoxModal.classList.contains('is-open')) return el.blindBoxModal;
+        return null;
+      }
+
+      document.addEventListener('click', () => closeDropdowns());
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (state.tourActive) {
+            finishTour(true);
+          } else {
+            const activeModal = getOpenModal();
+            if (activeModal) {
+              closeModal(activeModal);
+            } else {
+              closeDropdowns();
+            }
+          }
+          return;
+        }
+        if (e.key === 'Tab' && !state.tourActive) {
+          const activeModal = getOpenModal();
+          if (activeModal) {
+            const focusables = getModalFocusables(activeModal);
+            if (focusables.length === 0) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            const active = document.activeElement;
+            if (e.shiftKey) {
+              if (!activeModal.contains(active) || active === first) {
+                e.preventDefault();
+                last.focus();
+              }
+            } else if (!activeModal.contains(active) || active === last) {
+              e.preventDefault();
+              first.focus();
+            }
+            return;
+          }
+        }
+        if (state.tourActive) {
+          const steps = getTourSteps();
+          if (e.key === 'ArrowRight' || e.key === 'Enter') {
+            e.preventDefault();
+            if (state.tourStep >= steps.length - 1) finishTour(true);
+            else renderTourStep(state.tourStep + 1);
+          } else if (e.key === 'ArrowLeft' && state.tourStep > 0) {
+            e.preventDefault();
+            renderTourStep(state.tourStep - 1);
+          }
+          return;
+        }
+        if (state.openDropdown && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter')) {
+          const menu = state.openDropdown === 'project' ? el.projectMenu : el.themeMenu;
+          const opts = Array.from(menu.querySelectorAll('.dd-option'));
+          if (opts.length === 0) return;
+          const curIdx = opts.findIndex((o) => o.classList.contains('is-focused'));
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            const nextIdx = (curIdx + 1) % opts.length;
+            opts.forEach((o, i) => o.classList.toggle('is-focused', i === nextIdx));
+            opts[nextIdx].scrollIntoView({ block: 'nearest' });
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            const nextIdx = curIdx <= 0 ? opts.length - 1 : curIdx - 1;
+            opts.forEach((o, i) => o.classList.toggle('is-focused', i === nextIdx));
+            opts[nextIdx].scrollIntoView({ block: 'nearest' });
+          } else if (e.key === 'Enter' && curIdx >= 0) {
+            e.preventDefault();
+            opts[curIdx].click();
+          }
+        }
+      });
+
+      el.projectMenu.addEventListener('click', async (e) => {
+        const opt = e.target.closest('[data-project]');
+        if (!opt) return;
+        e.stopPropagation();
+        const key = opt.getAttribute('data-project');
+        closeDropdowns();
+        if (key && key !== state.activeProject) {
+          state.activeProject = key;
+          state.selectedId = null;
+          state.detail = null;
+          renderProjectMenu();
+          await reloadSources();
+        }
+      });
+
+      el.themeMenu.addEventListener('click', async (e) => {
+        const opt = e.target.closest('[data-theme-id]');
+        if (!opt) return;
+        e.stopPropagation();
+        const nextTheme = opt.getAttribute('data-theme-id');
+        closeDropdowns();
+        applyTheme(nextTheme);
+        try {
+          await callAppTool('app_set_preferences', { theme: nextTheme });
+          showToast(tr('toastThemeSaved'));
+        } catch (err) {
+          showToast(err.message || 'Save failed');
+        }
+      });
+
+      el.langToggleBtn.addEventListener('click', async () => {
+        const nextLang = state.lang === 'zh' ? 'en' : 'zh';
+        applyLanguage(nextLang);
+        try {
+          await callAppTool('app_set_preferences', { lang: nextLang });
+          showToast(tr('toastLangSaved'));
+        } catch (err) {
+          showToast(err.message || 'Save failed');
+        }
+      });
+
+      let searchTimer = null;
+      el.searchInput.addEventListener('input', () => {
+        state.query = el.searchInput.value.trim();
+        el.clearSearchBtn.classList.toggle('is-visible', Boolean(state.query));
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          reloadSources();
+        }, 160);
+      });
+
+      el.clearSearchBtn.addEventListener('click', () => {
+        state.query = '';
+        el.searchInput.value = '';
+        reloadSources();
+      });
+
+      el.refreshBtn.addEventListener('click', async () => {
+        el.refreshBtn.disabled = true;
+        el.refreshBtn.textContent = tr('refreshingBtn');
+        try {
+          const ok = await reloadProjects(state.activeProject, state.selectedId);
+          if (ok) showToast(tr('toastRefreshed')(state.counts.all || 0));
+        } finally {
+          el.refreshBtn.disabled = false;
+          el.refreshBtn.textContent = tr('refreshBtn');
+        }
+      });
+
+      /* ============ Project Picker & Batch Scan Modal ============ */
+      function getFilteredScanCandidates() {
+        const q = (state.scanFilter || '').trim().toLowerCase();
+        if (!q) return state.scanCandidates;
+        return state.scanCandidates.filter(
+          (c) => (c.label || '').toLowerCase().includes(q) || (c.rootPath || '').toLowerCase().includes(q)
+        );
+      }
+
+      function updateBatchScanBtn() {
+        const n = state.scanSelected.size;
+        el.runBatchScanBtn.textContent = tr('scanRunBtn')(n);
+        el.runBatchScanBtn.disabled = n === 0;
+      }
+
+      function renderScanList() {
+        const list = getFilteredScanCandidates();
+        if (list.length === 0) {
+          el.scanList.innerHTML = `<div style="padding:12px;font-size:12px;color:var(--fg-panel-muted);text-align:center;">${esc(tr('scanEmptyCandidates'))}</div>`;
+          updateBatchScanBtn();
+          return;
+        }
+        const groups = [
+          { key: 'connected', title: tr('scanGrpConnected') },
+          { key: 'seen', title: tr('scanGrpSeen') },
+          { key: 'suggested', title: tr('scanGrpSuggested') },
+        ];
+        let html = '';
+        for (const g of groups) {
+          const items = list.filter((c) => c.group === g.key);
+          if (items.length === 0) continue;
+          html += `<div class="scan-group-title">${esc(g.title)}</div>`;
+          html += items
+            .map((item) => {
+              const checked = state.scanSelected.has(item.rootPath) ? ' checked' : '';
+              const countBadge =
+                item.group === 'connected'
+                  ? `<span class="scan-row-count">${state.lang === 'en' ? item.sourceCount : `${item.sourceCount} 条`}</span>`
+                  : '';
+              return `<label class="scan-row">
+                <span class="scan-row-left">
+                  <input type="checkbox" data-scan-path="${esc(item.rootPath)}"${checked} />
+                  <span class="scan-row-meta">
+                    <span class="scan-row-name">${esc(item.label)}</span>
+                    <span class="scan-row-path">${esc(item.rootPath)}</span>
+                  </span>
+                </span>
+                ${countBadge}
+              </label>`;
+            })
+            .join('');
+        }
+        el.scanList.innerHTML = html;
+        updateBatchScanBtn();
+      }
+
+      async function openScanModal() {
+        closeDropdowns();
+        if (el.blindBoxModal.classList.contains('is-open')) closeModal(el.blindBoxModal);
+        openModal(el.scanModal);
+        el.scanBatchResult.innerHTML = '';
+        el.scanFilterInput.value = '';
+        state.scanFilter = '';
+        el.scanIncludeGithubCb.checked = false;
+        el.scanIncludeGithubHint.textContent = tr('scanGithubHintOff');
+        el.scanList.innerHTML = `<div style="padding:12px;font-size:12px;color:var(--fg-panel-muted);text-align:center;">${esc(tr('scanLoading'))}</div>`;
+        try {
+          const data = await callAppTool('app_list_candidate_projects', {});
+          state.scanCandidates = Array.isArray(data.candidates) ? data.candidates : [];
+          // Pre-select current active project if it has a folder path, or detected chat workspaces when brand-new
+          state.scanSelected = new Set();
+          const current = state.projects.find((p) => p.projectKey === state.activeProject);
+          if (current && current.rootPath) {
+            state.scanSelected.add(current.rootPath);
+          } else {
+            for (const c of state.scanCandidates) {
+              if (c.group === 'seen') state.scanSelected.add(c.rootPath);
+            }
+          }
+          renderScanList();
+        } catch (err) {
+          el.scanList.innerHTML = `<div style="padding:12px;font-size:12px;color:var(--err-fg);">${esc(err.message || 'Load failed')}</div>`;
+        }
+      }
+
+      el.scanProjectBtn.addEventListener('click', openScanModal);
+      el.closeScanModalBtn.addEventListener('click', () => closeModal(el.scanModal));
+      el.scanModal.addEventListener('click', (e) => {
+        if (e.target === el.scanModal) closeModal(el.scanModal);
+      });
+      el.scanFilterInput.addEventListener('input', () => {
+        state.scanFilter = el.scanFilterInput.value;
+        renderScanList();
+      });
+      el.scanList.addEventListener('change', (e) => {
+        const cb = e.target.closest('input[data-scan-path]');
+        if (!cb) return;
+        const p = cb.getAttribute('data-scan-path');
+        if (cb.checked) state.scanSelected.add(p);
+        else state.scanSelected.delete(p);
+        updateBatchScanBtn();
+      });
+      el.scanSelectAllBtn.addEventListener('click', () => {
+        for (const c of getFilteredScanCandidates()) {
+          state.scanSelected.add(c.rootPath);
+        }
+        renderScanList();
+      });
+      el.scanSelectNoneBtn.addEventListener('click', () => {
+        state.scanSelected.clear();
+        renderScanList();
+      });
+      el.scanIncludeGithubCb.addEventListener('change', () => {
+        el.scanIncludeGithubHint.textContent = el.scanIncludeGithubCb.checked
+          ? tr('scanGithubHintOn')
+          : tr('scanGithubHintOff');
+      });
+      el.scanCustomToggleBtn.addEventListener('click', async () => {
+        const origText = tr('scanCustomToggle');
+        el.scanCustomToggleBtn.disabled = true;
+        el.scanCustomToggleBtn.textContent = tr('scanOpeningFinder');
+        try {
+          const res = await callAppTool(
+            'app_pick_folder',
+            { prompt: state.lang === 'en' ? 'Select a project folder for Seen It' : '选择要加入 Seen It 的项目文件夹' },
+            65000
+          );
+          if (res && (res.supported === false || res.failed)) {
+            el.scanCustomRow.classList.add('is-open');
+            el.scanCustomInput.focus();
+            if (res.failed) showToast(tr('scanFinderFailed'));
+            return;
+          }
+          if (!res || res.cancelled || !res.path) return;
+          const val = res.path;
+          const label = res.label || val.replace(/\/+$/, '').split('/').filter(Boolean).pop() || val;
+          if (!state.scanCandidates.some((c) => c.rootPath === val)) {
+            state.scanCandidates.unshift({
+              projectKey: res.projectKey || null,
+              label,
+              rootPath: val,
+              group: 'seen',
+              sourceCount: 0,
+            });
+          }
+          state.scanSelected.add(val);
+          renderScanList();
+          showToast(tr('scanPickedAdded')(label));
+        } catch {
+          el.scanCustomRow.classList.add('is-open');
+          el.scanCustomInput.focus();
+        } finally {
+          el.scanCustomToggleBtn.disabled = false;
+          el.scanCustomToggleBtn.textContent = origText;
+        }
+      });
+      el.scanCustomAddBtn.addEventListener('click', () => {
+        const val = (el.scanCustomInput.value || '').trim();
+        if (!val || !val.startsWith('/')) {
+          showToast(tr('scanCustomErr'));
+          return;
+        }
+        const label = val.replace(/\/+$/, '').split('/').filter(Boolean).pop() || val;
+        if (!state.scanCandidates.some((c) => c.rootPath === val)) {
+          state.scanCandidates.unshift({
+            projectKey: null,
+            label,
+            rootPath: val,
+            group: 'seen',
+            sourceCount: 0,
+          });
+        }
+        state.scanSelected.add(val);
+        el.scanCustomInput.value = '';
+        renderScanList();
+      });
+      el.runBatchScanBtn.addEventListener('click', async () => {
+        const targets = Array.from(state.scanSelected).map((rootDir) => {
+          const hit = state.scanCandidates.find((c) => c.rootPath === rootDir);
+          return { rootDir, project: (hit && hit.projectKey) || rootDir };
+        });
+        if (targets.length === 0) return;
+        el.runBatchScanBtn.disabled = true;
+        el.runBatchScanBtn.textContent = tr('scanRunning');
+        try {
+          const includeGithub = Boolean(el.scanIncludeGithubCb.checked);
+          const res = await callAppTool(
+            'app_scan_projects_batch',
+            {
+              projects: targets,
+              includeVideos: true,
+              includePdfs: true,
+              includeGithub,
+            },
+            65000
+          );
+          const rows = Array.isArray(res.results) ? res.results : [];
+          const t = res.totals || {};
+          const skippedBanner =
+            t.skippedProjectsCount > 0
+              ? `<div class="step-row"><span class="step-badge is-fail">!</span><div style="min-width:0;color:var(--err-fg);font-weight:700;">${esc(tr('scanSkippedBatch')(t.skippedProjectsCount))}</div></div>`
+              : '';
+          el.scanBatchResult.innerHTML =
+            skippedBanner +
+            rows
+              .map((r) => {
+                if (!r.ok) {
+                  return `<div class="step-row"><span class="step-badge is-fail">${esc(tr('bbFail'))}</span><div style="min-width:0;"><strong>${esc(r.label)}</strong><div style="color:var(--err-fg);margin-top:2px;">${esc(r.error)}</div></div></div>`;
+                }
+                const ghPart = includeGithub
+                  ? (state.lang === 'en' ? `, +${r.addedGithub || 0} repos` : ` / ${r.addedGithub || 0} 仓库`)
+                  : '';
+                const truncPart = r.truncated ? tr('scanTruncatedTag') : '';
+                const detail =
+                  state.lang === 'en'
+                    ? `+${r.addedLinks} links, +${r.addedVideos} videos, +${r.addedPdfs || 0} PDFs${ghPart} (${r.skippedExisting} existing)${truncPart}`
+                    : `新增 ${r.addedLinks} 链接 / ${r.addedVideos} 视频 / ${r.addedPdfs || 0} PDF${ghPart}，跳过已有 ${r.skippedExisting}${truncPart}`;
+                return `<div class="step-row"><span class="step-badge is-pass">${esc(tr('bbPass'))}</span><div style="min-width:0;"><strong>${esc(r.label)}</strong><div style="color:var(--fg-panel-muted);margin-top:2px;">${esc(detail)}</div></div></div>`;
+              })
+              .join('');
+          const firstOk = rows.find((r) => r.ok && r.projectKey);
+          await reloadProjects(firstOk ? firstOk.projectKey : state.activeProject);
+          const ghTotal = includeGithub
+            ? (state.lang === 'en' ? `, +${t.addedGithub || 0} repos` : ` / ${t.addedGithub || 0} 仓库`)
+            : '';
+          const skipToast = t.skippedProjectsCount > 0 ? ` · ${tr('scanSkippedBatch')(t.skippedProjectsCount)}` : '';
+          const msg =
+            (state.lang === 'en'
+              ? `Scanned ${t.projects || 0} projects: +${t.addedLinks || 0} links, +${t.addedVideos || 0} videos, +${t.addedPdfs || 0} PDFs${ghTotal}`
+              : `已完成 ${t.projects || 0} 个项目扫描：新增 ${t.addedLinks || 0} 链接 / ${t.addedVideos || 0} 视频 / ${t.addedPdfs || 0} PDF${ghTotal}`) +
+            skipToast;
+          showToast(msg);
+          const refreshed = await callAppTool('app_list_candidate_projects', {});
+          if (Array.isArray(refreshed.candidates)) {
+            state.scanCandidates = refreshed.candidates;
+            renderScanList();
+          }
+        } catch (err) {
+          showToast(err.message || 'Scan failed');
+        } finally {
+          updateBatchScanBtn();
+        }
+      });
+
+      el.categoryChips.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-cat]');
+        if (!btn) return;
+        const cat = btn.getAttribute('data-cat');
+        if (cat === state.category) return;
+        state.category = cat;
+        reloadSources();
+      });
+
+      // Track scrolling cooldown so keyboard/update logic doesn't fight user wheel scrolling
+      el.listPane.addEventListener('scroll', () => {
+        state.scrollingUntil = Date.now() + 260;
+      }, { passive: true });
+
+      // Click selects card; hover never triggers scrollIntoView
+      el.listPane.addEventListener('click', (e) => {
+        if (e.target.closest('[data-action="open-scan"]')) {
+          openScanModal();
+          return;
+        }
+        if (e.target.closest('[data-action="open-blindbox"]')) {
+          openModal(el.blindBoxModal);
+          return;
+        }
+        const card = e.target.closest('.mem-card');
+        if (!card) return;
+        state.usingKeyboard = false;
+        selectSource(card.getAttribute('data-id'), Number(card.getAttribute('data-index')), false);
+      });
+
+      // Keyboard navigation ONLY allows scrollIntoView
+      el.listPane.addEventListener('keydown', (e) => {
+        if (state.sources.length === 0) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          state.usingKeyboard = true;
+          const next = Math.min(state.sources.length - 1, Math.max(0, state.kbdIndex + 1));
+          selectSource(state.sources[next].sourceId, next, true);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          state.usingKeyboard = true;
+          const next = Math.max(0, (state.kbdIndex === -1 ? 0 : state.kbdIndex - 1));
+          selectSource(state.sources[next].sourceId, next, true);
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          const focusedCard = e.target && e.target.closest ? e.target.closest('.mem-card') : null;
+          if (focusedCard) {
+            e.preventDefault();
+            const fId = focusedCard.getAttribute('data-id');
+            const fIdx = Number(focusedCard.getAttribute('data-index'));
+            state.usingKeyboard = true;
+            selectSource(fId, Number.isFinite(fIdx) ? fIdx : 0, true);
+          } else if (e.key === 'Enter' && state.kbdIndex >= 0 && state.sources[state.kbdIndex]) {
+            e.preventDefault();
+            state.usingKeyboard = true;
+            selectSource(state.sources[state.kbdIndex].sourceId, state.kbdIndex, true);
+          }
+        }
+      });
+
+      el.detailPane.addEventListener('click', async (e) => {
+        const tabBtn = e.target.closest('[data-detail-tab]');
+        if (tabBtn) {
+          state.detailTab = tabBtn.getAttribute('data-detail-tab');
+          if (state.detailTab === 'markdown' && state.detail && state.detail.archiveTruncated && state.selectedId) {
+            await loadDetail(state.selectedId);
+            return;
+          }
+          renderDetail();
+          return;
+        }
+
+        const removeTagBtn = e.target.closest('[data-remove-tag]');
+        if (removeTagBtn) {
+          const idx = Number(removeTagBtn.getAttribute('data-remove-tag'));
+          const titleEl = document.getElementById('editTitle');
+          const sumEl = document.getElementById('editSummary');
+          if (titleEl) state.editDraft.title = titleEl.value;
+          if (sumEl) state.editDraft.summary = sumEl.value;
+          state.editDraft.tags.splice(idx, 1);
+          renderDetail();
+          return;
+        }
+
+        const actionBtn = e.target.closest('[data-action]');
+        if (!actionBtn || !state.detail || !state.detail.source) return;
+        const action = actionBtn.getAttribute('data-action');
+        const src = state.detail.source;
+
+        if (action === 'toggle-edit') {
+          state.isEditing = !state.isEditing;
+          state.confirmDelete = false;
+          if (state.isEditing) {
+            state.editDraft = {
+              title: src.title || '',
+              summary: src.summary || '',
+              tags: Array.isArray(src.tags) ? [...src.tags] : [],
+            };
+          }
+          renderDetail();
+        } else if (action === 'ask-delete') {
+          state.confirmDelete = true;
+          renderDetail();
+        } else if (action === 'cancel-delete') {
+          state.confirmDelete = false;
+          renderDetail();
+        } else if (action === 'confirm-delete') {
+          try {
+            await callAppTool('app_delete_source', {
+              project: state.activeProject,
+              sourceId: src.sourceId,
+            });
+            showToast(tr('toastDeleted'));
+            state.detail = null;
+            state.selectedId = null;
+            state.confirmDelete = false;
+            await reloadProjects(state.activeProject);
+          } catch (err) {
+            showToast(err.message || '删除失败');
+          }
+        } else if (action === 'cite') {
+          if (!canUseUpdateContext()) return;
+          const tlText =
+            state.detail.timeline && state.detail.timeline.watchedIntervals.length
+              ? `\n已看区间：${state.detail.timeline.watchedIntervals
+                  .map((iv) => `${fmtTime(iv.startSec)}–${fmtTime(iv.endSec)}`)
+                  .join('、')}`
+              : '';
+          const citeText = `【媒体记忆引用】${src.title || src.sourceId}\n来源：${src.canonicalUrl}\nID：${src.sourceId}${tlText}\n摘要：${src.summary || '（无摘要）'}`;
+          try {
+            await bridge.updateModelContext([
+              {
+                type: 'text',
+                text: citeText,
+                _meta: {
+                  'com.google.antigravity/ui': {
+                    label: `记忆：${(src.title || src.sourceId).slice(0, 24)}`,
+                  },
+                },
+              },
+            ]);
+            showToast(tr('toastCited'));
+          } catch (err) {
+            showToast(err.message || '引用到对话失败');
+          }
+        } else if (action === 'ask') {
+          if (!canUseSendMessage()) return;
+          try {
+            await bridge.sendMessage([
+              {
+                type: 'text',
+                text: `请结合媒体记忆库中「${src.title || src.sourceId}」（${src.sourceId}）已归档的内容继续帮我分析。`,
+              },
+            ]);
+            showToast(tr('toastAsked'));
+          } catch (err) {
+            showToast(err.message || '发送失败');
+          }
+        } else if (action === 'open-link') {
+          const url = src.canonicalUrl || '';
+          try {
+            if (/^file:\/\//i.test(url)) {
+              let openedInPane = false;
+              try {
+                const resp = await bridge.request('com.google.antigravity/toggle-aux-pane', {
+                  tabType: 'fileView',
+                  uri: url,
+                });
+                openedInPane = Boolean(resp && !resp.isError);
+              } catch {
+                openedInPane = false;
+              }
+              if (!openedInPane) {
+                await callAppTool('app_open_local_file', {
+                  project: state.activeProject,
+                  sourceId: src.sourceId,
+                });
+                showToast(tr('toastOpenedLocal'));
+              }
+            } else if (/^https?:\/\//i.test(url) && !/^https?:\/\/blindbox\.local\//i.test(url)) {
+              await bridge.openLink(url);
+            }
+          } catch (err) {
+            showToast((err && err.message) || '无法直接打开该链接，请从详情头部复制');
+          }
+        }
+      });
+
+      el.detailPane.addEventListener('keydown', (e) => {
+        if (e.target && e.target.id === 'editTagInput' && e.key === 'Enter') {
+          e.preventDefault();
+          const val = e.target.value.trim();
+          const titleEl = document.getElementById('editTitle');
+          const sumEl = document.getElementById('editSummary');
+          if (titleEl) state.editDraft.title = titleEl.value;
+          if (sumEl) state.editDraft.summary = sumEl.value;
+          if (val && !state.editDraft.tags.includes(val)) {
+            state.editDraft.tags.push(val);
+            renderDetail();
+            const ref = document.getElementById('editTagInput');
+            if (ref) ref.focus();
+          } else {
+            e.target.value = '';
+          }
+        }
+      });
+
+      el.detailPane.addEventListener('submit', async (e) => {
+        if (!e.target || e.target.id !== 'editForm' || !state.detail || !state.detail.source) return;
+        e.preventDefault();
+        const titleEl = document.getElementById('editTitle');
+        const sumEl = document.getElementById('editSummary');
+        const tagInputEl = document.getElementById('editTagInput');
+        const pendingTag = tagInputEl ? tagInputEl.value.trim() : '';
+        const tags = [...state.editDraft.tags];
+        if (pendingTag && !tags.includes(pendingTag)) tags.push(pendingTag);
+        try {
+          const updated = await callAppTool('app_update_source', {
+            project: state.activeProject,
+            sourceId: state.detail.source.sourceId,
+            title: titleEl ? titleEl.value : state.detail.source.title,
+            summary: sumEl ? sumEl.value : state.detail.source.summary,
+            tags,
+          });
+          state.detail = updated;
+          state.isEditing = false;
+          showToast(tr('toastSavedEdit'));
+          await reloadSources(state.detail.source.sourceId);
+        } catch (err) {
+          showToast(err.message || '保存失败');
+        }
+      });
+
+      /* ============ Interactive Spotlight Walkthrough Tour ============ */
+      function getTourSteps() {
+        return (I18N[state.lang] || I18N.zh).tour;
+      }
+
+      function isVisibleRect(target) {
+        if (!target) return false;
+        const style = getComputedStyle(target);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        const r = target.getBoundingClientRect();
+        return r.width > 4 && r.height > 4;
+      }
+
+      function positionTourStep() {
+        if (!state.tourActive) return;
+        const step = getTourSteps()[state.tourStep];
+        if (!step) return;
+        const vw = document.documentElement.clientWidth;
+        const vh = document.documentElement.clientHeight;
+        let target = document.querySelector(step.selector);
+        if (!isVisibleRect(target) && step.fallbackSelector) {
+          target = document.querySelector(step.fallbackSelector);
+        }
+        if (!isVisibleRect(target)) {
+          target = document.querySelector('.topbar');
+        }
+        const rect = target.getBoundingClientRect();
+        const pad = 5;
+        const rawLeft = Math.max(4, rect.left - pad);
+        const rawTop = Math.max(4, rect.top - pad);
+        const rawRight = Math.min(vw - 4, rect.right + pad);
+        let rawBottom = Math.min(vh - 4, rect.bottom + pad);
+        if (step.maxHeightRatio) {
+          rawBottom = Math.min(rawBottom, rawTop + Math.max(150, Math.round(vh * step.maxHeightRatio)));
+        }
+        const spW = Math.max(24, rawRight - rawLeft);
+        const spH = Math.max(24, rawBottom - rawTop);
+
+        el.tourSpotlight.style.left = `${Math.round(rawLeft)}px`;
+        el.tourSpotlight.style.top = `${Math.round(rawTop)}px`;
+        el.tourSpotlight.style.width = `${Math.round(spW)}px`;
+        el.tourSpotlight.style.height = `${Math.round(spH)}px`;
+
+        const popRect = el.tourPopover.getBoundingClientRect();
+        const popW = popRect.width || Math.min(332, vw - 24);
+        const popH = popRect.height || 180;
+        const gap = 12;
+
+        let popTop;
+        let popLeft;
+        const spaceBelow = vh - rawBottom - gap - 10;
+        const spaceAbove = rawTop - gap - 10;
+
+        if (spaceBelow >= popH) {
+          popTop = rawBottom + gap;
+          popLeft = rawLeft;
+        } else if (spaceAbove >= popH) {
+          popTop = rawTop - popH - gap;
+          popLeft = rawLeft;
+        } else if (rawLeft > popW + gap + 12) {
+          popTop = Math.max(10, Math.min(vh - popH - 10, rawTop));
+          popLeft = rawLeft - popW - gap;
+        } else if (vw - rawRight > popW + gap + 12) {
+          popTop = Math.max(10, Math.min(vh - popH - 10, rawTop));
+          popLeft = rawRight + gap;
+        } else {
+          popTop = Math.max(10, vh - popH - 12);
+          popLeft = Math.round((vw - popW) / 2);
+        }
+
+        popLeft = Math.max(12, Math.min(vw - popW - 12, popLeft));
+        popTop = Math.max(10, Math.min(vh - popH - 10, popTop));
+
+        el.tourPopover.style.left = `${Math.round(popLeft)}px`;
+        el.tourPopover.style.top = `${Math.round(popTop)}px`;
+      }
+
+      function renderTourStep(idx) {
+        const steps = getTourSteps();
+        state.tourStep = Math.max(0, Math.min(steps.length - 1, idx));
+        const step = steps[state.tourStep];
+        const isLast = state.tourStep === steps.length - 1;
+        el.tourStepPill.textContent = `${state.tourStep + 1} / ${steps.length}`;
+        el.tourTitle.textContent = step.title;
+        el.tourBody.innerHTML = step.body;
+        el.tourSkipBtn.textContent = tr('tourSkip');
+        el.tourPrevBtn.textContent = tr('tourPrev');
+        el.tourPrevBtn.style.visibility = state.tourStep === 0 ? 'hidden' : 'visible';
+        el.tourNextBtn.textContent = isLast ? tr('tourDone') : tr('tourNext');
+        el.tourDots.innerHTML = steps.map((_, i) =>
+          `<span class="tour-dot${i === state.tourStep ? ' is-active' : ''}"></span>`
+        ).join('');
+        requestAnimationFrame(positionTourStep);
+      }
+
+      function startTour(stepIdx = 0) {
+        closeDropdowns();
+        if (el.blindBoxModal.classList.contains('is-open')) closeModal(el.blindBoxModal);
+        state.tourActive = true;
+        el.tourBackdrop.classList.add('is-open');
+        el.tourSpotlight.classList.add('is-open');
+        el.tourPopover.classList.add('is-open');
+        renderTourStep(stepIdx);
+      }
+
+      function finishTour(persist = true) {
+        state.tourActive = false;
+        el.tourBackdrop.classList.remove('is-open');
+        el.tourSpotlight.classList.remove('is-open');
+        el.tourPopover.classList.remove('is-open');
+        if (persist && !state.tourCompleted) {
+          state.tourCompleted = true;
+          callAppTool('app_set_preferences', { tourCompleted: true }).catch(() => {});
+        }
+      }
+
+      el.openGuideBtn.addEventListener('click', () => startTour(0));
+      el.tourSkipBtn.addEventListener('click', () => finishTour(true));
+      el.tourPrevBtn.addEventListener('click', () => {
+        if (state.tourStep > 0) renderTourStep(state.tourStep - 1);
+      });
+      el.tourNextBtn.addEventListener('click', () => {
+        if (state.tourStep >= getTourSteps().length - 1) finishTour(true);
+        else renderTourStep(state.tourStep + 1);
+      });
+      window.addEventListener('resize', () => {
+        if (state.tourActive) requestAnimationFrame(positionTourStep);
+      });
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (state.tourActive) requestAnimationFrame(positionTourStep);
+        },
+        true
+      );
+
+      // Update check modal
+      let latestReleaseUrl = 'https://github.com/sptang2026/media-memory-mcp';
+      async function runUpdateCheck() {
+        state.updateCheckedOnce = true;
+        el.checkUpdateBtn.disabled = true;
+        el.checkUpdateBtn.textContent = tr('updateChecking');
+        try {
+          const res = await callAppTool('app_check_update', {}, 10000);
+          const curV = (res && res.currentVersion) || '0.3.0';
+          el.updateCurrentText.textContent = `Seen It v${curV}`;
+          el.openUpdateBtn.textContent = res && res.hasUpdate ? `v${res.latestVersion} •` : `v${curV}`;
+          if (res && res.repoUrl) latestReleaseUrl = res.repoUrl;
+          if (res && res.hasUpdate) {
+            el.updateStatusText.textContent = tr('updateAvailable')(res.latestVersion);
+            el.updateStatusText.style.color = 'var(--ok-fg)';
+            el.updateNotesBody.textContent = res.notes || 'GitHub Release published.';
+            el.updateNotesWrap.style.display = 'flex';
+          } else if (res && res.status === 'up_to_date') {
+            el.updateStatusText.textContent = tr('updateUpToDate')(curV);
+            el.updateStatusText.style.color = 'var(--ok-fg)';
+            el.updateNotesWrap.style.display = 'none';
+          } else if (res && res.status === 'no_release') {
+            el.updateStatusText.textContent = tr('updateNoRelease')(curV);
+            el.updateStatusText.style.color = 'var(--fg-panel-muted)';
+            el.updateNotesWrap.style.display = 'none';
+          } else {
+            el.updateStatusText.textContent = tr('updateOffline');
+            el.updateStatusText.style.color = 'var(--err-fg)';
+            el.updateNotesWrap.style.display = 'none';
+          }
+        } catch {
+          el.updateStatusText.textContent = tr('updateOffline');
+          el.updateNotesWrap.style.display = 'none';
+        } finally {
+          el.checkUpdateBtn.disabled = false;
+          el.checkUpdateBtn.textContent = tr('updateCheckBtn');
+        }
+      }
+      el.openUpdateBtn.addEventListener('click', () => {
+        closeDropdowns();
+        openModal(el.updateModal);
+        runUpdateCheck();
+      });
+      el.closeUpdateModalBtn.addEventListener('click', () => closeModal(el.updateModal));
+      el.updateModal.addEventListener('click', (e) => {
+        if (e.target === el.updateModal) closeModal(el.updateModal);
+      });
+      el.checkUpdateBtn.addEventListener('click', runUpdateCheck);
+      el.openReleaseBtn.addEventListener('click', () => {
+        if (canOpenExternalLink(latestReleaseUrl)) {
+          bridge.openLink(latestReleaseUrl).catch(() => {});
+        }
+      });
+
+      // Blind box modal
+      el.openBlindBoxBtn.addEventListener('click', () => {
+        openModal(el.blindBoxModal);
+      });
+      el.closeBlindBoxBtn.addEventListener('click', () => {
+        closeModal(el.blindBoxModal);
+      });
+      el.blindBoxModal.addEventListener('click', (e) => {
+        if (e.target === el.blindBoxModal) closeModal(el.blindBoxModal);
+      });
+
+      el.runBlindBoxBtn.addEventListener('click', async () => {
+        const code = (el.blindBoxCodeInput.value || '').trim() || '蓝鲸7742';
+        el.runBlindBoxBtn.disabled = true;
+        try {
+          const res = await callAppTool('app_run_blindbox_check', { code });
+          state.lastBlindBox = res;
+          renderBlindBoxResult();
+          await reloadProjects(state.activeProject, state.selectedId);
+          showToast(res.ok ? tr('toastBbOk') : tr('toastBbFail'));
+        } catch (err) {
+          showToast(err.message || '运行盲盒自检失败');
+        } finally {
+          el.runBlindBoxBtn.disabled = false;
+        }
+      });
+
+      el.clearBlindBoxBtn.addEventListener('click', async () => {
+        try {
+          const res = await callAppTool('app_clear_blindbox_check', {});
+          state.lastBlindBox = null;
+          renderBlindBoxResult();
+          await reloadProjects();
+          showToast(res.cleared ? tr('toastBbCleared') : tr('toastBbNone'));
+        } catch (err) {
+          showToast(err.message || '清理失败');
+        }
+      });
+
+      /* ============ Register Host Handlers BEFORE connect() ============ */
+      bridge.handlers.toolinput = () => {
+        state.loadingList = true;
+        renderList(false);
+      };
+
+      bridge.handlers.toolresult = (result) => {
+        state.receivedToolResult = true;
+        state.loadingList = false;
+        try {
+          const data = parseToolResult(result);
+          if (data) applySnapshot(data);
+        } catch (err) {
+          showToast(err.message || '解析工具结果失败');
+        }
+      };
+
+      bridge.handlers.toolcancelled = () => {
+        state.loadingList = false;
+        showToast('本次打开操作已取消');
+        renderList(true);
+      };
+
+      bridge.handlers.hostcontextchanged = (ctx) => {
+        applyHostContext(ctx);
+      };
+
+      /* ============ Auto-resize for inline mode (throttled) ============ */
+      let lastReportedHeight = 0;
+      let resizeRaf = null;
+      if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(() => {
+          if (resizeRaf) cancelAnimationFrame(resizeRaf);
+          resizeRaf = requestAnimationFrame(() => {
+            if (state.hostContext.containerDimensions && state.hostContext.containerDimensions.maxHeight) {
+              const h = Math.min(
+                Math.max(460, document.documentElement.scrollHeight),
+                state.hostContext.containerDimensions.maxHeight
+              );
+              if (Math.abs(h - lastReportedHeight) >= 12) {
+                lastReportedHeight = h;
+                bridge.sendSizeChanged(document.documentElement.clientWidth, h);
+              }
+            }
+          });
+        });
+        ro.observe(document.getElementById('appFrame'));
+      }
+
+      /* ============ Boot ============ */
+      applyStaticI18n();
+      applyTheme('apollo');
+      renderProjectMenu();
+      renderList(true);
+      renderDetail();
+
+      bridge
+        .connect()
+        .then(() => {
+          // If host didn't immediately deliver tool-result (e.g. reopened view), fetch via app-only tools
+          setTimeout(() => {
+            if (!state.receivedToolResult && state.hostCapabilities.serverTools) {
+              reloadProjects();
+            }
+          }, 150);
+        })
+        .catch(() => {
+          el.detailPane.innerHTML = `<div class="empty-state">
+            <h3>${esc(tr('waitHostTitle'))}</h3>
+            <p>${esc(tr('waitHostDesc'))}</p>
+          </div>`;
+        });
+    })();
+  </script>
+</body>
+</html>

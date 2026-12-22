@@ -1,0 +1,12 @@
+{
+  "name": "media-memory",
+  "displayName": "Seen It",
+  "description": "Local-first media memory for AI agents. Deduplicates links, tracks watched video gaps, and saves tokens — zero dependencies.",
+  "version": "0.3.0",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 Seen It 面板，看看当前项目已经记下了哪些资料",
+    "扫描当前项目文件夹里的旧链接，把之前漏掉的视频和文章补进 Seen It",
+    "帮我测试一下 Seen It 是否生效（演练暗号蓝鲸7742）"
+  ]
+}

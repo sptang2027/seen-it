@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "media-memory": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/src/cli.mjs"
+      ]
+    }
+  }
+}

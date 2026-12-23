@@ -23,6 +23,11 @@ const SCAN_SKIP_DIRS = new Set([
   'build',
   '__pycache__',
   'Skills',
+  '.agents',
+  '.claude',
+  '.codex',
+  '.gemini',
+  '.cursor',
   'old',
   '.agent-runs',
   '.weread-cache',
@@ -43,6 +48,7 @@ const SCAN_SKIP_DIRS = new Set([
 const SCAN_VIDEO_EXTS = new Set(['.mp4', '.mov', '.mkv', '.webm', '.m4v']);
 const SCAN_PDF_EXTS = new Set(['.pdf']);
 const SCAN_MEDIA_HOST_RE = /(?:^|\.)(?:youtube\.com|youtu\.be|bilibili\.com|b23\.tv|xiaohongshu\.com|xhslink\.cn|douyin\.com|iesdouyin\.com|x\.com|twitter\.com|t\.co|weibo\.com|weibo\.cn|vimeo\.com|tiktok\.com|loom\.com|mp\.weixin\.qq\.com|zhihu\.com|juejin\.cn|medium\.com|substack\.com|arxiv\.org|feishu\.cn|larkoffice\.com)$/i;
+const SCAN_THUMBNAIL_HOST_RE = /^(?:img\.youtube\.com|i\.ytimg\.com|i9\.ytimg\.com|i\d*\.hdslb\.com|pbs\.twimg\.com)$/i;
 const SCAN_URL_RE = /https?:\/\/[^\s<>"')\]`\\，。！？；：）]+/gi;
 const GITHUB_RESERVED_OWNERS = new Set([
   'about', 'account', 'advisories', 'apps', 'collections', 'contact', 'customer-stories',
@@ -2651,6 +2657,7 @@ export function createMediaMemoryStore(options = {}) {
               }
               continue;
             }
+            if (SCAN_THUMBNAIL_HOST_RE.test(urlObj.hostname)) continue;
             if (!SCAN_MEDIA_HOST_RE.test(urlObj.hostname)) continue;
             let canonical;
             try {

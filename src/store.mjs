@@ -748,17 +748,39 @@ export function createMediaMemoryStore(options = {}) {
   function resolveExistingProjectKey(project) {
     if (typeof project !== 'string') return null;
     const trimmed = project.trim();
-    if (!trimmed || !PROJECT_KEY_PATTERN.test(trimmed)) return null;
-    const candidateDir = path.join(baseDir, trimmed);
-    try {
-      assertInsideDir(baseDir, candidateDir);
-      if (fs.existsSync(path.join(candidateDir, 'index.sqlite'))) {
-        return trimmed;
+    if (!trimmed) return null;
+    if (PROJECT_KEY_PATTERN.test(trimmed)) {
+      const candidateDir = path.join(baseDir, trimmed);
+      try {
+        assertInsideDir(baseDir, candidateDir);
+        if (fs.existsSync(path.join(candidateDir, 'index.sqlite'))) {
+          return trimmed;
+        }
+      } catch {
+        return null;
       }
-    } catch {
       return null;
     }
-    return null;
+    // Avoid collapsing distinct paths that share the same basename; only match plain short labels
+    if (path.isAbsolute(trimmed) || trimmed.includes('/') || trimmed.includes('\\')) {
+      return null;
+    }
+    const savedNames = loadProjectNames();
+    const matches = [];
+    for (const [key, label] of Object.entries(savedNames)) {
+      if (!PROJECT_KEY_PATTERN.test(key)) continue;
+      if (String(label || '').trim() !== trimmed) continue;
+      const candidateDir = path.join(baseDir, key);
+      try {
+        assertInsideDir(baseDir, candidateDir);
+        if (fs.existsSync(path.join(candidateDir, 'index.sqlite'))) {
+          matches.push(key);
+        }
+      } catch {
+        // Ignore invalid key
+      }
+    }
+    return matches.length === 1 ? matches[0] : null;
   }
 
   const LOCK_STALE_MS = 5000;

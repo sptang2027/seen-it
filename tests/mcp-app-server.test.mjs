@@ -1240,6 +1240,31 @@ test('image reference cards stay project-isolated, weibo shares cross-project, a
       encoding: 'utf8',
     });
     assert.deepEqual(JSON.parse(hookNeg), {});
+
+    // Short display name must resolve to the single existing project created by full path
+    const fullPath = path.join(tmpDir, 'workspace', '00-my-studio');
+    fs.mkdirSync(fullPath, { recursive: true });
+    store.saveSource({
+      project: fullPath,
+      urlOrPath: 'https://www.youtube.com/watch?v=shortName01',
+      title: '完整路径写入',
+      summary: '验证简称不会分裂出第二个同名库',
+    });
+    const viaShortName = store.saveSource({
+      project: '00-my-studio',
+      urlOrPath: 'https://www.youtube.com/watch?v=shortName02',
+      title: '简称写入',
+      summary: '应当落回同一个 projectKey',
+    });
+    const byFullKey = normalizeProjectKey(fullPath);
+    assert.equal(viaShortName.projectKey, byFullKey);
+    const shortCheck = store.checkSource({
+      project: '00-my-studio',
+      urlOrPath: 'https://www.youtube.com/watch?v=shortName01',
+      trackStats: false,
+    });
+    assert.equal(shortCheck.exists, true);
+    assert.equal(shortCheck.projectKey, byFullKey);
   } finally {
     store.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

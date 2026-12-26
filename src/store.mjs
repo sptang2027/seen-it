@@ -606,6 +606,7 @@ function splitMarkdownIntoChapters(body) {
 
 function initSchema(db) {
   db.exec(`
+    PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
 
@@ -962,6 +963,11 @@ export function createMediaMemoryStore(options = {}) {
     if (readOnly) {
       try {
         const roDb = new DatabaseSync(paths.dbPath, { readOnly: true });
+        try {
+          roDb.exec('PRAGMA busy_timeout = 5000;');
+        } catch {
+          // Ignore if read-only handle rejects pragma
+        }
         return { ...paths, db: roDb, tempReadOnly: true };
       } catch {
         return { ...paths, db: null, tempReadOnly: false };
@@ -1311,55 +1317,71 @@ export function createMediaMemoryStore(options = {}) {
       }
     }
 
-    const existingRow = findSourceRowWithLegacyWeibo(db, canonical, urlOrPath);
-    const existing = mapSourceRow(existingRow);
-    const effectiveSourceId = existing?.sourceId || canonical.sourceId;
-    const effectivePlatform = existing?.platform || canonical.platform;
-    const effectivePlatformId = existing?.platformId || canonical.platformId;
-    const effectiveCanonicalUrl = existing?.canonicalUrl || canonical.canonicalUrl;
-
-    const nextTitle =
-      typeof title === 'string'
-        ? title.trim()
-        : existing?.title || canonical.localPath
-          ? existing?.title || path.basename(canonical.localPath)
-          : '';
-    const nextSummary = typeof summary === 'string' ? summary.trim() : existing?.summary || '';
-    const nextTags = uniqueStrings([...(existing?.tags || []), ...(Array.isArray(tags) ? tags : [])]);
-
-    let nextDuration = existing?.durationSec ?? null;
-    if (typeof durationSec === 'number' && Number.isFinite(durationSec) && durationSec > 0) {
-      nextDuration = durationSec;
-    }
-
-    const nextWatched = mergeIntervals(
-      [...(existing?.watchedIntervals || []), ...(Array.isArray(watchedIntervals) ? watchedIntervals : [])],
-      1
-    );
-
-    const nextMetadata = {
-      ...(existing?.metadata || {}),
-      ...(metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata : {}),
-    };
-    if (canonical.isImage && !nextMetadata.localMediaType) {
-      nextMetadata.localMediaType = 'image';
-    }
-    // Clear placeholder flag once a real save provides non-placeholder content
-    if (existing?.metadata?.isPlaceholder && !(metadata && metadata.isPlaceholder === true)) {
-      delete nextMetadata.isPlaceholder;
-    }
-
-    const archiveFile = assertInsideDir(
-      archivesDir,
-      path.join(archivesDir, safeArchiveFilename(effectiveSourceId))
-    );
-
-    const createdAt = existing?.createdAt || effectiveUpdatedAt;
-
     let inTx = false;
     db.exec('BEGIN IMMEDIATE');
     inTx = true;
     try {
+      const existingRow = findSourceRowWithLegacyWeibo(db, canonical, urlOrPath);
+      const existing = mapSourceRow(existingRow);
+
+      // Never let a concurrent scan placeholder overwrite an already-archived real source
+      if (metadata && metadata.isPlaceholder === true && existing && !existing.metadata?.isPlaceholder) {
+        db.exec('COMMIT');
+        inTx = false;
+        const existingSegRows = db
+          .prepare('SELECT * FROM segments WHERE source_id = ? ORDER BY CASE WHEN start_sec IS NULL THEN 1 ELSE 0 END ASC, start_sec ASC, rowid ASC')
+          .all(existing.sourceId);
+        return {
+          projectKey,
+          source: existing,
+          segmentsCount: existingSegRows.length,
+          archivePath: existing.archivePath,
+        };
+      }
+
+      const effectiveSourceId = existing?.sourceId || canonical.sourceId;
+      const effectivePlatform = existing?.platform || canonical.platform;
+      const effectivePlatformId = existing?.platformId || canonical.platformId;
+      const effectiveCanonicalUrl = existing?.canonicalUrl || canonical.canonicalUrl;
+
+      const nextTitle =
+        typeof title === 'string'
+          ? title.trim()
+          : existing?.title || canonical.localPath
+            ? existing?.title || path.basename(canonical.localPath)
+            : '';
+      const nextSummary = typeof summary === 'string' ? summary.trim() : existing?.summary || '';
+      const nextTags = uniqueStrings([...(existing?.tags || []), ...(Array.isArray(tags) ? tags : [])]);
+
+      let nextDuration = existing?.durationSec ?? null;
+      if (typeof durationSec === 'number' && Number.isFinite(durationSec) && durationSec > 0) {
+        nextDuration = durationSec;
+      }
+
+      const nextWatched = mergeIntervals(
+        [...(existing?.watchedIntervals || []), ...(Array.isArray(watchedIntervals) ? watchedIntervals : [])],
+        1
+      );
+
+      const nextMetadata = {
+        ...(existing?.metadata || {}),
+        ...(metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata : {}),
+      };
+      if (canonical.isImage && !nextMetadata.localMediaType) {
+        nextMetadata.localMediaType = 'image';
+      }
+      // Clear placeholder flag once a real save provides non-placeholder content
+      if (existing?.metadata?.isPlaceholder && !(metadata && metadata.isPlaceholder === true)) {
+        delete nextMetadata.isPlaceholder;
+      }
+
+      const archiveFile = assertInsideDir(
+        archivesDir,
+        path.join(archivesDir, safeArchiveFilename(effectiveSourceId))
+      );
+
+      const createdAt = existing?.createdAt || effectiveUpdatedAt;
+
       db.prepare(`
         INSERT INTO sources (
           source_id, project_key, platform, platform_id, canonical_url,

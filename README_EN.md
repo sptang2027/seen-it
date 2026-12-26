@@ -114,7 +114,17 @@ npm run install:plugin
 
 Open and enable `Seen It` in Antigravity (`rules/AGENTS.md` and `hooks.json` activate silently in the background).
 
-### Option 2: Standard MCP stdio Client (Codex / Claude Code / Cursor)
+### Option 2: Codex Native Plugin (Recommended, shares store with Antigravity)
+
+```bash
+git clone https://github.com/sptang2027/seen-it.git
+cd seen-it
+npm run install:codex
+```
+
+`Seen It` appears natively in Codex's **Plugins** page with auto-approved MCP tools, the bundled `seen-it` silent workflow skill, and a non-destructive `UserPromptSubmit` hook merged into `~/.codex/hooks.json`. Calling `open_memory_board` (or running `node src/cli.mjs --board`) launches the token-protected localhost visual board; run `npm run uninstall:codex` to uninstall cleanly.
+
+### Option 3: Standard MCP stdio Client (Claude Code / Cursor)
 
 ```json
 {

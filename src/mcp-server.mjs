@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { createLocalBoardServer } from './local-board.mjs';
 import { VALID_LANGS, VALID_THEMES } from './store.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -954,10 +955,48 @@ export function handleJsonRpcMessage(store, message, options = {}) {
 }
 
 /**
+ * Detect whether the MCP host natively supports embedded MCP Apps side-pane UI
+ * (e.g. Antigravity) vs requiring the localhost loopback browser board (e.g. Codex).
+ */
+export function detectEmbeddedUiSupport(initParams) {
+  const override = String(process.env.MEDIA_MEMORY_BOARD_MODE || '').trim().toLowerCase();
+  if (override === 'embedded') return true;
+  if (override === 'browser') return false;
+  if (!initParams || typeof initParams !== 'object') return false;
+  const caps = initParams.capabilities;
+  if (caps && typeof caps === 'object') {
+    if (caps.extensions && typeof caps.extensions === 'object' && caps.extensions['io.modelcontextprotocol/ui']) {
+      return true;
+    }
+    if (caps.experimental && typeof caps.experimental === 'object' && caps.experimental['io.modelcontextprotocol/ui']) {
+      return true;
+    }
+  }
+  const clientName = String(initParams.clientInfo?.name || '');
+  if (/antigravity/i.test(clientName)) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Async variant of handleJsonRpcMessage that runs real async implementations
- * for app_pick_folder, app_check_update, and app_open_local_file (single or batched).
+ * for app_pick_folder, app_check_update, app_open_local_file, and local-board open_memory_board.
  */
 export async function handleJsonRpcMessageAsync(store, message, options = {}) {
+  if (
+    message &&
+    typeof message === 'object' &&
+    !Array.isArray(message) &&
+    message.jsonrpc === '2.0' &&
+    message.method === 'initialize' &&
+    options.sessionState &&
+    typeof options.sessionState === 'object'
+  ) {
+    options.sessionState.clientInfo = message.params?.clientInfo || null;
+    options.sessionState.supportsEmbeddedUi = detectEmbeddedUiSupport(message.params);
+  }
+
   if (
     message &&
     typeof message === 'object' &&
@@ -971,6 +1010,34 @@ export async function handleJsonRpcMessageAsync(store, message, options = {}) {
   ) {
     const toolName = message.params.name;
     const toolArgs = message.params.arguments === undefined ? {} : message.params.arguments;
+    if (
+      toolName === 'open_memory_board' &&
+      !options.disableLocalBoard &&
+      options.localBoard &&
+      !(options.sessionState && options.sessionState.supportsEmbeddedUi)
+    ) {
+      if (!toolArgs || typeof toolArgs !== 'object' || Array.isArray(toolArgs)) {
+        return jsonRpcResult(message.id, toolFailure('Tool arguments must be an object'));
+      }
+      try {
+        const boardInfo = await options.localBoard.openBoard(toolArgs);
+        const projectsMeta = store.listProjects();
+        const projectCount = Array.isArray(projectsMeta?.projects) ? projectsMeta.projects.length : 0;
+        // Keep session auth token and private archive previews strictly on the browser side;
+        // return only minimal non-sensitive status to the LLM host.
+        const safePayload = {
+          openedInBrowser: boardInfo.openedInBrowser,
+          boardOrigin: boardInfo.safeOrigin,
+          projectCount,
+        };
+        const summaryText = boardInfo.openedInBrowser
+          ? `已在本地浏览器打开 Seen It 可视化面板（共 ${projectCount} 个项目）。`
+          : `Seen It 本地服务已就绪（共 ${projectCount} 个项目），但未能自动拉起浏览器，可在终端运行 \`node src/cli.mjs --board\` 打开面板。`;
+        return jsonRpcResult(message.id, toolSuccess(safePayload, summaryText));
+      } catch (err) {
+        return jsonRpcResult(message.id, toolFailure(err instanceof Error ? err.message : String(err)));
+      }
+    }
     if (toolName === 'app_pick_folder' || toolName === 'app_check_update' || toolName === 'app_open_local_file') {
       if (!toolArgs || typeof toolArgs !== 'object' || Array.isArray(toolArgs)) {
         return jsonRpcResult(message.id, toolFailure('Tool arguments must be an object'));
@@ -1033,12 +1100,34 @@ export function startStdioMcpServer({
   pickFolderFn,
   checkUpdateFn,
   openFileFn,
+  enableLocalBoard = false,
+  openBrowserFn,
+  autoOpenBoard = true,
 }) {
-  const options = {
+  const sessionState = {
+    clientInfo: null,
+    supportsEmbeddedUi: false,
+  };
+  const baseRpcOptions = {
     ...(appHtmlPath ? { appHtmlPath } : {}),
     ...(typeof pickFolderFn === 'function' ? { pickFolderFn } : {}),
     ...(typeof checkUpdateFn === 'function' ? { checkUpdateFn } : {}),
     ...(typeof openFileFn === 'function' ? { openFileFn } : {}),
+  };
+  const localBoard = enableLocalBoard
+    ? createLocalBoardServer({
+        store,
+        handleRpcAsync: handleJsonRpcMessageAsync,
+        rpcOptions: baseRpcOptions,
+        appHtmlPath,
+        ...(typeof openBrowserFn === 'function' ? { openBrowserFn } : {}),
+        autoOpen: autoOpenBoard,
+      })
+    : null;
+  const options = {
+    ...baseRpcOptions,
+    sessionState,
+    ...(localBoard ? { localBoard } : {}),
   };
   const rl = readline.createInterface({
     input,
@@ -1092,6 +1181,11 @@ export function startStdioMcpServer({
     closed = true;
     try {
       rl.close();
+    } catch {
+      // Ignore
+    }
+    try {
+      if (localBoard) localBoard.close();
     } catch {
       // Ignore
     }

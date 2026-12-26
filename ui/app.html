@@ -2517,7 +2517,7 @@
         }
       }
 
-      /* ============ SEP-1865 (2026-01-26) Zero-Dependency MCP Apps Bridge ============ */
+      /* ============ SEP-1865 (2026-01-26) + Standalone Loopback HTTP Bridge ============ */
       const bridge = (function createBridge() {
         let nextId = 1;
         const pending = new Map();
@@ -2528,6 +2528,88 @@
           hostcontextchanged: null,
         };
 
+        const isEmbedded = Boolean(window.parent && window.parent !== window);
+        const hasBridgeMeta = Boolean(
+          document.querySelector && document.querySelector('meta[name="seen-it-bridge"][content="http"]')
+        );
+        let httpToken = null;
+        if (!isEmbedded && (location.protocol === 'http:' || location.protocol === 'https:')) {
+          try {
+            const sp = new URLSearchParams(location.search);
+            const t = sp.get('token');
+            if (t) {
+              httpToken = t;
+              if (window.history && typeof window.history.replaceState === 'function') {
+                window.history.replaceState(null, '', location.pathname);
+              }
+            }
+          } catch {
+            httpToken = null;
+          }
+        }
+        const isHttpMode = !isEmbedded && (hasBridgeMeta || Boolean(httpToken));
+
+        async function copyTextStandalone(text) {
+          const content = String(text || '');
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            try {
+              await navigator.clipboard.writeText(content);
+              return true;
+            } catch {
+              // Fall through to execCommand fallback
+            }
+          }
+          const ta = document.createElement('textarea');
+          ta.value = content;
+          ta.setAttribute('readonly', 'readonly');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          let copied = false;
+          try {
+            copied = Boolean(document.execCommand('copy'));
+          } finally {
+            document.body.removeChild(ta);
+          }
+          if (!copied) {
+            throw new Error(state.lang === 'en' ? 'Copy failed — please copy manually' : '复制失败，请手动复制');
+          }
+          return true;
+        }
+
+        async function httpRpc(method, params, timeoutMs = 15000) {
+          const id = nextId++;
+          const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+          try {
+            const headers = {
+              'Content-Type': 'application/json',
+              'X-SeenIt-Requested-With': '1',
+              ...(httpToken ? { 'X-SeenIt-Token': httpToken } : {}),
+            };
+            const resp = await fetch('./api/rpc', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers,
+              body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+              ...(ctrl ? { signal: ctrl.signal } : {}),
+            });
+            const data = await resp.json().catch(() => null);
+            if (!resp.ok || !data) {
+              throw new Error((data && (data.error?.message || data.error)) || `HTTP ${resp.status}`);
+            }
+            if (data.error) {
+              const err = new Error(data.error.message || 'Local board RPC error');
+              err.code = data.error.code;
+              throw err;
+            }
+            return data.result;
+          } finally {
+            if (timer) clearTimeout(timer);
+          }
+        }
+
         function post(msg) {
           if (window.parent && window.parent !== window) {
             window.parent.postMessage(msg, '*');
@@ -2535,6 +2617,12 @@
         }
 
         function request(method, params, timeoutMs = 15000) {
+          if (isHttpMode) {
+            if (method === 'tools/call' || method === 'seen_it/bootstrap') {
+              return httpRpc(method, params, timeoutMs);
+            }
+            return Promise.reject(new Error(`Unsupported host method in standalone mode: ${method}`));
+          }
           return new Promise((resolve, reject) => {
             const id = nextId++;
             const timer = setTimeout(() => {
@@ -2547,6 +2635,7 @@
         }
 
         function notify(method, params) {
+          if (isHttpMode) return;
           post({ jsonrpc: '2.0', method, params });
         }
 
@@ -2601,6 +2690,33 @@
         window.addEventListener('message', onMessage);
 
         async function connect() {
+          if (isHttpMode) {
+            const mql =
+              typeof window.matchMedia === 'function'
+                ? window.matchMedia('(prefers-color-scheme: dark)')
+                : null;
+            const hostTheme = mql && mql.matches ? 'dark' : 'light';
+            state.connected = true;
+            state.hostCapabilities = {
+              serverTools: true,
+              openLink: true,
+              updateModelContext: true,
+              message: true,
+              standaloneClipboard: true,
+            };
+            applyHostContext({ theme: hostTheme, displayMode: 'fullscreen' });
+            if (mql && typeof mql.addEventListener === 'function') {
+              mql.addEventListener('change', (ev) => {
+                applyHostContext({ theme: ev.matches ? 'dark' : 'light', displayMode: 'fullscreen' });
+              });
+            }
+            const bootResult = await httpRpc('seen_it/bootstrap', {}, 12000);
+            if (handlers.toolresult && bootResult) {
+              handlers.toolresult(bootResult);
+            }
+            return { hostCapabilities: state.hostCapabilities, hostContext: { theme: hostTheme } };
+          }
+
           const result = await request('ui/initialize', {
             protocolVersion: '2026-01-26',
             appInfo: { name: 'media-memory', version: '0.3.0' },
@@ -2620,14 +2736,32 @@
         }
 
         function updateModelContext(content) {
+          if (isHttpMode) {
+            const text = Array.isArray(content)
+              ? content.map((c) => (c && c.text ? c.text : '')).filter(Boolean).join('\n')
+              : String(content || '');
+            return copyTextStandalone(text);
+          }
           return request('ui/update-model-context', { content });
         }
 
         function sendMessage(content) {
+          if (isHttpMode) {
+            const text = Array.isArray(content)
+              ? content.map((c) => (c && c.text ? c.text : '')).filter(Boolean).join('\n')
+              : String(content || '');
+            return copyTextStandalone(text);
+          }
           return request('ui/message', { role: 'user', content });
         }
 
         function openLink(url) {
+          if (isHttpMode) {
+            if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+              window.open(url, '_blank', 'noopener,noreferrer');
+            }
+            return Promise.resolve({ opened: true });
+          }
           return request('ui/open-link', { url });
         }
 
@@ -3909,7 +4043,11 @@
                 },
               },
             ]);
-            showToast(tr('toastCited'));
+            showToast(
+              state.hostCapabilities && state.hostCapabilities.standaloneClipboard
+                ? (state.lang === 'en' ? 'Citation copied — paste into Codex' : '已复制引用内容，回到 Codex 粘贴即可')
+                : tr('toastCited')
+            );
           } catch (err) {
             showToast(err.message || '引用到对话失败');
           }
@@ -3922,7 +4060,11 @@
                 text: `请结合媒体记忆库中「${src.title || src.sourceId}」（${src.sourceId}）已归档的内容继续帮我分析。`,
               },
             ]);
-            showToast(tr('toastAsked'));
+            showToast(
+              state.hostCapabilities && state.hostCapabilities.standaloneClipboard
+                ? (state.lang === 'en' ? 'Prompt copied — paste into Codex' : '已复制追问指令，回到 Codex 粘贴即可')
+                : tr('toastAsked')
+            );
           } catch (err) {
             showToast(err.message || '发送失败');
           }

@@ -30,7 +30,13 @@ cd ~/seen-it
   ```
   - 脚本会把插件同步到 `~/.gemini/config/plugins/media-memory/`，沿用已有 `~/.local/share/media-memory-mcp/` 数据目录，绝不修改 `~/.gemini/config/config.json`。
   - 安装完成后，告知用户在 Antigravity 插件栏打开并启用 **Seen It**（启用后 `rules/AGENTS.md` 与 `PreInvocation` 钩子自动在后台静默生效）。
-- **Codex / Claude Code / Cursor 等标准 MCP 客户端**：
+- **Codex 原生插件（推荐，与 Antigravity 共享本地记忆库）**：
+  ```bash
+  npm run install:codex
+  ```
+  - 脚本会将仓库注册为 Codex 本地插件市场并安装 `seen-it@seen-it`（打包 `.codex-plugin/plugin.json`、`.mcp.json` 与 `skills/seen-it/SKILL.md`），同时以只增不覆写方式将 `UserPromptSubmit` 预检钩子合并到 `~/.codex/hooks.json`。
+  - 卸载执行 `npm run uninstall:codex`（仅移除 Seen It 插件与对应钩子，不触碰其他钩子与用户记忆库）。
+- **Claude Code / Cursor 等标准 MCP 客户端**：
   将以下配置写入对应客户端的 MCP 设置（把路径替换成实际克隆位置）：
   ```json
   {

@@ -1,0 +1,49 @@
+{
+  "name": "seen-it",
+  "version": "0.3.0",
+  "description": "Local-first media memory for AI agents. Deduplicates links, tracks watched video gaps, and saves tokens — zero dependencies.",
+  "author": {
+    "name": "sptang2027",
+    "url": "https://github.com/sptang2027"
+  },
+  "homepage": "https://github.com/sptang2027/seen-it",
+  "repository": "https://github.com/sptang2027/seen-it",
+  "license": "MIT",
+  "keywords": [
+    "seen-it",
+    "media-memory",
+    "deduplication",
+    "video-memory",
+    "token-saving",
+    "local-first",
+    "sqlite"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Seen It",
+    "shortDescription": "Local-first media & link memory for AI agents",
+    "longDescription": "Local-first media memory for Codex and Antigravity. Deduplicates web links, tracks watched video gaps, archives reference image cards, and shares the same local SQLite + Markdown library across both apps — zero dependencies.",
+    "developerName": "sptang2027",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/sptang2027/seen-it",
+    "defaultPrompt": [
+      "打开 Seen It 面板，看看当前项目已经记下了哪些资料",
+      "扫描当前项目文件夹里的旧链接，把之前漏掉的视频和文章补进 Seen It",
+      "帮我测试一下 Seen It 是否生效（演练暗号蓝鲸7742）"
+    ],
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg",
+    "screenshots": [
+      "./docs/screenshots/theme-apollo.png",
+      "./docs/screenshots/theme-mint.png",
+      "./docs/screenshots/theme-sky.png"
+    ],
+    "brandColor": "#D79C3B"
+  }
+}

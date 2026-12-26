@@ -152,7 +152,20 @@ npm run install:plugin
 - 侧边栏入口与「+」菜单均可打开可视化面板，首次打开自动弹出 5 步聚光灯引导；
 - 若先前在独立 `mcp_config.json` 中手动挂载过旧版 `media-memory-mcp`，建议移除旧条目，避免双份服务同时访问同一批数据库。
 
-### 方式二：作为标准 MCP stdio 服务接入 Codex / Claude Code / Cursor
+### 方式二：安装为 Codex 原生插件（推荐，与 Antigravity 共用同一份记忆库）
+
+```bash
+git clone https://github.com/sptang2027/seen-it.git
+cd seen-it
+npm run install:codex
+```
+
+安装完成后，打开 Codex「插件」页即可看到已启用的 **Seen It** 原生插件：
+- 插件自带全部 8 个记忆工具（默认免弹窗自动放行）与 `seen-it` 静默工作技能，并安全追加 `UserPromptSubmit` 预检钩子到 `~/.codex/hooks.json`（保留原有其他钩子）；
+- 与 Antigravity 共享 `~/.local/share/media-memory-mcp/` 同一份本地记忆库，打开同一项目目录时链接、文档切片与参考图文字卡直接互通；
+- 在 Codex 对话里喊「打开 Seen It 面板」（或在终端运行 `node src/cli.mjs --board`）会自动弹出带随机口令保护的纯本地回环可视化面板；如需卸载，运行 `npm run uninstall:codex`。
+
+### 方式三：作为标准 MCP stdio 服务接入 Claude Code / Cursor
 
 ```json
 {

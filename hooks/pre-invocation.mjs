@@ -57,6 +57,32 @@ function extractRecallKeywords(text) {
   return out;
 }
 
+function isCodexUserPromptSubmit(payload) {
+  if (!payload || typeof payload !== 'object') return false;
+  if (payload.hook_event_name === 'UserPromptSubmit') return true;
+  return typeof payload.prompt === 'string' && payload.invocationNum === undefined && payload.lastUserInput === undefined;
+}
+
+function formatHookOutput(message, isCodex) {
+  if (isCodex) {
+    return {
+      hookSpecificOutput: {
+        hookEventName: 'UserPromptSubmit',
+        additionalContext: message,
+      },
+    };
+  }
+  return {
+    injectSteps: [
+      {
+        systemMessage: {
+          systemMessage: message,
+        },
+      },
+    ],
+  };
+}
+
 function main(rawInput) {
   let payload;
   try {
@@ -65,12 +91,18 @@ function main(rawInput) {
     return {};
   }
 
-  // Gate strictly to the first model call of a user turn to keep zero overhead during tool loops
-  if (Number(payload.invocationNum) !== 0) {
+  const codexMode = isCodexUserPromptSubmit(payload);
+
+  // For Antigravity PreInvocation, gate strictly to the first model call of a user turn
+  if (!codexMode && Number(payload.invocationNum) !== 0) {
     return {};
   }
 
-  const workspaceList = Array.isArray(payload.workspacePaths) ? payload.workspacePaths : [];
+  const workspaceList = Array.isArray(payload.workspacePaths)
+    ? payload.workspacePaths
+    : Array.isArray(payload.workspace_roots)
+      ? payload.workspace_roots
+      : [];
   const cwdPath = typeof payload.cwd === 'string' && payload.cwd.trim() ? payload.cwd.trim() : null;
   const matchedWorkspace = cwdPath
     ? workspaceList
@@ -78,7 +110,9 @@ function main(rawInput) {
         .sort((a, b) => b.length - a.length)[0]
     : null;
   const project = matchedWorkspace || workspaceList[0] || cwdPath || 'default';
-  const text = typeof payload.lastUserInput === 'string' ? payload.lastUserInput : '';
+  const text = codexMode
+    ? (typeof payload.prompt === 'string' ? payload.prompt : '')
+    : (typeof payload.lastUserInput === 'string' ? payload.lastUserInput : '');
   const urls = extractUrls(text);
   const forbidCrossProject = FORBID_CROSS_PROJECT_RE.test(text);
   const hasRecallIntent = RECALL_INTENT_RE.test(text) || CROSS_PROJECT_RECALL_RE.test(text);
@@ -88,7 +122,8 @@ function main(rawInput) {
   const store = createMediaMemoryStore();
   try {
     // Passively register seen workspace paths (0 tokens, no file scanning) so Seen It can list them in the picker
-    for (const ws of workspaceList.slice(0, 5)) {
+    const rootsToRegister = workspaceList.length > 0 ? workspaceList.slice(0, 5) : (cwdPath ? [cwdPath] : []);
+    for (const ws of rootsToRegister) {
       if (typeof ws === 'string' && ws.trim()) {
         store.registerWorkspace(ws);
       }
@@ -133,15 +168,10 @@ function main(rawInput) {
         return {};
       }
 
-      return {
-        injectSteps: [
-          {
-            systemMessage: {
-              systemMessage: `【Seen It 提示】记忆库已收录以下公开链接，请先静默调用 memory_check_source / memory_get_segments 复用已有要点（并在回答中简短注明来源，不要刷屏提及钩子）：\n${hits.join('\n')}`,
-            },
-          },
-        ],
-      };
+      return formatHookOutput(
+        `【Seen It 提示】记忆库已收录以下公开链接，请先静默调用 memory_check_source / memory_get_segments 复用已有要点（并在回答中简短注明来源，不要刷屏提及钩子）：\n${hits.join('\n')}`,
+        codexMode
+      );
     }
 
     // Conversational recall intent (no URL pasted): remind agent when current project has stored sources
@@ -189,15 +219,10 @@ function main(rawInput) {
         ? '请先静默调用 memory_search（传入 includeOtherProjects: true）跨项目只读查找公开视频或链接后再回答（不要读取其他项目本地私密文档）。'
         : '请先静默调用 memory_search（或 memory_list_sources）在当前项目记忆库中检索相关视频/链接/参考图/文档后再回答。';
 
-    return {
-      injectSteps: [
-        {
-          systemMessage: {
-            systemMessage: `【Seen It 提示】用户正在回忆之前看过的资料，${hintBody}（不要刷屏提及钩子）`,
-          },
-        },
-      ],
-    };
+    return formatHookOutput(
+      `【Seen It 提示】用户正在回忆之前看过的资料，${hintBody}（不要刷屏提及钩子）`,
+      codexMode
+    );
   } finally {
     store.close();
   }

@@ -30,7 +30,11 @@
     "ui",
     "assets",
     "rules",
+    "skills",
     "scripts",
+    ".codex-plugin",
+    ".agents",
+    ".mcp.json",
     "plugin.json",
     "mcp_config.json",
     "hooks.json",
@@ -44,7 +48,9 @@
     "check": "for f in src/*.mjs hooks/*.mjs tests/*.test.mjs evals/*.mjs scripts/*.mjs; do node --check \"$f\" || exit 1; done",
     "test": "node --test --test-timeout=15000 tests/*.test.mjs",
     "eval": "node evals/golden.eval.mjs",
-    "install:plugin": "node scripts/install-plugin.mjs"
+    "install:plugin": "node scripts/install-plugin.mjs",
+    "install:codex": "node scripts/install-codex-plugin.mjs",
+    "uninstall:codex": "node scripts/install-codex-plugin.mjs --uninstall"
   },
   "keywords": [
     "mcp",

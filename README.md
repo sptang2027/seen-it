@@ -270,9 +270,11 @@ npm run eval    # 运行离线黄金评测集（6 项指标均达成 100%）
 | 工具 | 解决什么问题 |
 | --- | --- |
 | [**agy-region-unblock**](https://github.com/sptang2027/agy-region-unblock) | 解除 Antigravity 地区限制（`403`/`400`）与免 TUN 智能代理分流 |
-| [**agy-plus**](https://github.com/sptang2027/agy-plus) | Antigravity 日常界面与状态中枢：实时汉化、双环额度监测、AI 长文零遮挡与语音批注 |
-| [**agent-finder**](https://github.com/sptang2027/agent-finder) | 给「人」回溯原话：时间线导航与同项目跨对话全文检索 |
-| **seen-it**（当前仓库） | 给「AI」省外部资料额度：本地记忆防重读省 Token、视频缺口续看、跨项目共享记忆 |
+| [**agy-plus**](https://github.com/sptang2027/agy-plus) | **Monitor（监控）** — Antigravity 额度与上下文双环监测、API 花费/预算追踪与 75%/90% 智能 `/compact` 提醒 |
+| [**agent-finder**](https://github.com/sptang2027/agent-finder) | **Find（检索）** — 给「人」回溯原话：时间线导航与同项目跨对话全文检索 |
+| [**agent-mark**](https://github.com/sptang2027/agent-mark) | **Mark（批注）** — 跨桌面端 AI 长文零遮挡划词、逐段与原生语音批注 |
+| **seen-it**（当前仓库） | **Remember（记资料）** — 给「AI」省外部资料额度：本地记忆防重读省 Token、视频缺口续看、跨项目共享记忆 |
+| [**pass-on**](https://github.com/sptang2027/pass-on) | **Relay（换窗接力）** — 长对话一键热交接开新窗与跨项目工作记忆；自动挂载 Seen It 资料指针，新窗口免重抓外部文档 |
 
 ## 许可证
 

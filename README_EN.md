@@ -194,6 +194,19 @@ npm test        # Unit, cross-project security, MCP protocol & Chromium UI regre
 npm run eval    # Offline golden eval suite (all 6 metrics at 100%)
 ```
 
+## Companion Tools (Modular · Use Independently)
+
+Each tool is an independent repository that works standalone or combines into a seamless **Monitor → Find → Mark → Remember → Relay** workflow:
+
+| Tool | What it solves |
+| --- | --- |
+| [**agy-region-unblock**](https://github.com/sptang2027/agy-region-unblock) | Region-check fix (`403`/`400`) and No-TUN smart proxy routing for Antigravity |
+| [**agy-plus**](https://github.com/sptang2027/agy-plus) | **Monitor** — Antigravity quota &amp; context dual-ring HUD, API spend/budget tracker &amp; 75%/90% `/compact` reminders |
+| [**agent-finder**](https://github.com/sptang2027/agent-finder) | **Find** — edge fisheye timeline &amp; cross-conversation full-text search across desktops |
+| [**agent-mark**](https://github.com/sptang2027/agent-mark) | **Mark** — non-blocking inline, paragraph &amp; native voice annotations on desktop |
+| **seen-it** *(this repo)* | **Remember** — local memory for watched videos, links, docs &amp; reference images to skip re-reads and save tokens |
+| [**pass-on**](https://github.com/sptang2027/pass-on) | **Relay** — hot session handoff into fresh windows &amp; cross-project working memory; auto-attaches Seen It reference pointers |
+
 ## License
 
 [MIT](./LICENSE)

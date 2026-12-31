@@ -2,12 +2,16 @@ import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { normalizeProjectKey } from './store.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_APP_HTML_PATH = path.resolve(__dirname, '../ui/app.html');
 const MAX_BODY_BYTES = 1024 * 1024;
+const DEFAULT_TAB_REUSE_WINDOW_MS = 45 * 1000;
+const PROJECT_KEY_PATTERN = /^[a-z0-9][a-z0-9_-]*-[0-9a-f]{8}$/;
 
 const ALLOWED_BOARD_TOOLS = new Set([
   'open_memory_board',
@@ -103,6 +107,40 @@ function parseCookies(cookieHeader) {
   return out;
 }
 
+function detectCodexContext(sessionState, hostName = null) {
+  const explicitHost = typeof hostName === 'string' && hostName.trim() ? hostName.trim() : '';
+  const clientName = String(sessionState?.clientInfo?.name || '').trim();
+  if (explicitHost) return /codex/i.test(explicitHost);
+  if (clientName) return /codex/i.test(clientName);
+  for (const key of Object.keys(process.env)) {
+    if (key.startsWith('CODEX_')) return true;
+  }
+  return false;
+}
+
+function readCodexAppearanceTheme(codexConfigPath = null) {
+  try {
+    const cfgPath =
+      codexConfigPath || path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'config.toml');
+    if (!fs.existsSync(cfgPath)) return null;
+    const content = fs.readFileSync(cfgPath, 'utf8');
+    const match = content.match(/^\s*appearanceTheme\s*=\s*["'](light|dark)["']\s*(?:#.*)?$/im);
+    return match ? match[1].toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+function resolveHostContext({ sessionState = null, hostName = null, codexConfigPath = null } = {}) {
+  const isCodex = detectCodexContext(sessionState, hostName);
+  const hostTheme = isCodex ? readCodexAppearanceTheme(codexConfigPath) : null;
+  const hostLabel = isCodex ? 'Codex' : (typeof hostName === 'string' && hostName.trim() ? hostName.trim() : null);
+  return {
+    ...(hostTheme ? { theme: hostTheme } : {}),
+    ...(hostLabel ? { hostLabel } : {}),
+  };
+}
+
 /**
  * Create a lazy, localhost-only HTTP bridge serving ui/app.html and /api/rpc
  * for MCP hosts without native MCP Apps embedded side-pane UI (e.g., Codex).
@@ -111,6 +149,10 @@ export function createLocalBoardServer({
   store,
   handleRpcAsync,
   rpcOptions = {},
+  sessionState = null,
+  hostName = null,
+  codexConfigPath = null,
+  tabReuseWindowMs = DEFAULT_TAB_REUSE_WINDOW_MS,
   appHtmlPath,
   openBrowserFn = openUrlInDefaultBrowser,
   autoOpen = true,
@@ -122,19 +164,63 @@ export function createLocalBoardServer({
   let port = null;
   let startPromise = null;
   let lastOpenArgs = {};
+  let lastOpenedProject = null;
+  let lastDefaultResolvedKey = null;
+  const lastSeenByProject = new Map();
+
+  function resolveExistingTabProjectKey(trimmed) {
+    if (PROJECT_KEY_PATTERN.test(trimmed) && store?.baseDir) {
+      const candidateDir = path.join(store.baseDir, trimmed);
+      if (fs.existsSync(path.join(candidateDir, 'index.sqlite'))) {
+        return trimmed;
+      }
+    }
+    if (!path.isAbsolute(trimmed) && !trimmed.includes('/') && !trimmed.includes('\\')) {
+      try {
+        const listed = store?.listProjects?.();
+        const projects = Array.isArray(listed?.projects) ? listed.projects : [];
+        const matches = projects.filter(
+          (p) => p && (p.projectKey === trimmed || String(p.displayName || p.label || '').trim() === trimmed)
+        );
+        if (matches.length === 1 && PROJECT_KEY_PATTERN.test(matches[0].projectKey)) {
+          return matches[0].projectKey;
+        }
+      } catch {
+        // Ignore project lookup failures
+      }
+    }
+    return null;
+  }
+
+  function normalizeTabKey(project) {
+    if (typeof project !== 'string') return '__default__';
+    const trimmed = project.trim();
+    if (!trimmed || trimmed === '__default__') return '__default__';
+    if (PROJECT_KEY_PATTERN.test(trimmed)) return trimmed;
+    const existing = resolveExistingTabProjectKey(trimmed);
+    if (existing) return existing;
+    return normalizeProjectKey(trimmed);
+  }
 
   function resolveHtmlPath() {
     return appHtmlPath || process.env.MEDIA_MEMORY_APP_HTML || DEFAULT_APP_HTML_PATH;
   }
 
-  function buildUrl() {
+  function buildUrl(args = null) {
     if (!port) return null;
-    return `http://127.0.0.1:${port}${pathPrefix}/?token=${token}`;
+    const params = new URLSearchParams({ token });
+    const proj = args && typeof args.project === 'string' && args.project.trim() ? args.project.trim() : null;
+    if (proj) params.set('project', proj);
+    return `http://127.0.0.1:${port}${pathPrefix}/?${params.toString()}`;
   }
 
   function buildSafeOrigin() {
     if (!port) return null;
     return `http://127.0.0.1:${port}`;
+  }
+
+  function markTabSeen(project) {
+    lastSeenByProject.set(normalizeTabKey(project), Date.now());
   }
 
   function hasValidSessionCookie(req) {
@@ -166,7 +252,7 @@ export function createLocalBoardServer({
 
   async function ensureStarted() {
     if (server && port) {
-      return { port, url: buildUrl(), token };
+      return { port, url: buildUrl(lastOpenArgs), token };
     }
     if (startPromise) {
       return startPromise;
@@ -183,16 +269,28 @@ export function createLocalBoardServer({
 
           const urlObj = new URL(req.url || '/', `http://127.0.0.1:${port}`);
 
+          if (req.method === 'GET' && urlObj.pathname === pathPrefix) {
+            res.writeHead(302, {
+              Location: `${pathPrefix}/${urlObj.search || ''}`,
+              'Cache-Control': 'no-store',
+            });
+            res.end();
+            return;
+          }
+
           if (req.method === 'GET' && (urlObj.pathname === `${pathPrefix}/` || urlObj.pathname === '/')) {
             const qToken = urlObj.searchParams.get('token') || '';
+            const qProject = urlObj.searchParams.get('project');
+            const trimmedProject = typeof qProject === 'string' && qProject.trim() ? qProject.trim() : null;
             if (qToken) {
               if (!timingSafeEqualStr(qToken, token)) {
                 res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
                 res.end('Unauthorized: invalid or missing Seen It session token.');
                 return;
               }
+              const locationQs = trimmedProject ? `?project=${encodeURIComponent(trimmedProject)}` : '';
               res.writeHead(302, {
-                Location: `${pathPrefix}/`,
+                Location: `${pathPrefix}/${locationQs}`,
                 'Set-Cookie': `seen_it_sid=${sessionCookie}; HttpOnly; SameSite=Strict; Path=${pathPrefix}/`,
                 'Cache-Control': 'no-store',
               });
@@ -204,6 +302,7 @@ export function createLocalBoardServer({
               res.end('Unauthorized: invalid or missing Seen It session.');
               return;
             }
+            markTabSeen(trimmedProject || lastOpenedProject);
             const html = injectStandaloneBridgeMeta(fs.readFileSync(resolveHtmlPath(), 'utf8'));
             res.writeHead(200, {
               'Content-Type': 'text/html; charset=utf-8',
@@ -230,7 +329,46 @@ export function createLocalBoardServer({
             }
 
             const body = await readJsonBody(req);
+            if (body && body.method === 'seen_it/heartbeat') {
+              const hbProject =
+                typeof body?.params?.project === 'string' && body.params.project.trim()
+                  ? body.params.project.trim()
+                  : lastOpenedProject;
+              markTabSeen(hbProject);
+              res.writeHead(200, {
+                'Content-Type': 'application/json; charset=utf-8',
+                'Cache-Control': 'no-store',
+              });
+              res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id ?? 1, result: { ok: true } }));
+              return;
+            }
+
+            if (body && body.method === 'seen_it/bye') {
+              const byeProject =
+                typeof body?.params?.project === 'string' && body.params.project.trim()
+                  ? body.params.project.trim()
+                  : lastOpenedProject;
+              const byeKey = normalizeTabKey(byeProject);
+              lastSeenByProject.delete(byeKey);
+              if (byeKey === lastDefaultResolvedKey) {
+                lastDefaultResolvedKey = null;
+                lastSeenByProject.delete('__default__');
+              }
+              res.writeHead(200, {
+                'Content-Type': 'application/json; charset=utf-8',
+                'Cache-Control': 'no-store',
+              });
+              res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id ?? 1, result: { ok: true } }));
+              return;
+            }
+
             if (body && body.method === 'seen_it/bootstrap') {
+              const reqProject =
+                typeof body?.params?.project === 'string' && body.params.project.trim()
+                  ? body.params.project.trim()
+                  : null;
+              markTabSeen(reqProject || lastOpenedProject);
+              const bootArgs = reqProject ? { project: reqProject } : (lastOpenArgs || {});
               const snapshotResp = await handleRpcAsync(
                 store,
                 {
@@ -239,11 +377,22 @@ export function createLocalBoardServer({
                   method: 'tools/call',
                   params: {
                     name: 'open_memory_board',
-                    arguments: lastOpenArgs || {},
+                    arguments: bootArgs,
                   },
                 },
                 { ...rpcOptions, disableLocalBoard: true }
               );
+              const resolvedActive = snapshotResp?.result?.structuredContent?.activeProject;
+              if (!reqProject && typeof resolvedActive === 'string' && resolvedActive.trim()) {
+                const resolvedKey = normalizeTabKey(resolvedActive);
+                lastDefaultResolvedKey = resolvedKey;
+                lastSeenByProject.set(resolvedKey, Date.now());
+                lastSeenByProject.delete('__default__');
+              }
+              const hostContext = resolveHostContext({ sessionState, hostName, codexConfigPath });
+              if (snapshotResp && snapshotResp.result && typeof snapshotResp.result === 'object') {
+                snapshotResp.result.hostContext = hostContext;
+              }
               res.writeHead(200, {
                 'Content-Type': 'application/json; charset=utf-8',
                 'Cache-Control': 'no-store',
@@ -265,6 +414,7 @@ export function createLocalBoardServer({
               return;
             }
 
+            markTabSeen(body?.params?.arguments?.project || lastOpenedProject);
             const rpcResp = await handleRpcAsync(store, body, {
               ...rpcOptions,
               disableLocalBoard: true,
@@ -294,7 +444,7 @@ export function createLocalBoardServer({
         const addr = srv.address();
         port = typeof addr === 'object' && addr ? addr.port : null;
         server = srv;
-        resolve({ port, url: buildUrl(), token });
+        resolve({ port, url: buildUrl(lastOpenArgs), token });
       });
     });
 
@@ -302,20 +452,31 @@ export function createLocalBoardServer({
   }
 
   async function openBoard(args = {}) {
-    lastOpenArgs = args && typeof args === 'object' ? { ...args } : {};
+    const cleanArgs = args && typeof args === 'object' ? { ...args } : {};
+    lastOpenArgs = cleanArgs;
+    const proj = typeof cleanArgs.project === 'string' && cleanArgs.project.trim() ? cleanArgs.project.trim() : null;
+    lastOpenedProject = proj;
+    let tabKey = normalizeTabKey(proj);
+    if (tabKey === '__default__' && lastDefaultResolvedKey) {
+      tabKey = lastDefaultResolvedKey;
+    }
     const info = await ensureStarted();
+    const url = buildUrl(cleanArgs);
+    const lastSeen = lastSeenByProject.get(tabKey) || 0;
+    const reusedTab = tabReuseWindowMs > 0 && lastSeen > 0 && Date.now() - lastSeen < tabReuseWindowMs;
     let browserResult = { opened: false };
-    if (autoOpen && typeof openBrowserFn === 'function') {
-      browserResult = await Promise.resolve(openBrowserFn(info.url)).catch((err) => ({
+    if (!reusedTab && autoOpen && typeof openBrowserFn === 'function') {
+      browserResult = await Promise.resolve(openBrowserFn(url)).catch((err) => ({
         opened: false,
         error: err instanceof Error ? err.message : String(err),
       }));
     }
     return {
-      url: info.url,
+      url,
       safeOrigin: buildSafeOrigin(),
       port: info.port,
       openedInBrowser: Boolean(browserResult && browserResult.opened),
+      reusedTab,
     };
   }
 

@@ -52,16 +52,50 @@ function validateCodexPluginAssets() {
   return manifest;
 }
 
-function resolveInstalledHookScriptPath() {
-  const cacheBase = path.join(CODEX_HOME, 'plugins', 'cache', MARKETPLACE_NAME, PLUGIN_NAME);
+function compareSemverDesc(a, b) {
+  const parse = (name) => {
+    const m = String(name || '').match(/^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/);
+    if (!m) return null;
+    return {
+      major: Number(m[1]),
+      minor: Number(m[2]),
+      patch: Number(m[3]),
+      pre: m[4] || '',
+    };
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  if (pa && !pb) return -1;
+  if (!pa && pb) return 1;
+  if (!pa && !pb) return String(b).localeCompare(String(a));
+  if (pa.major !== pb.major) return pb.major - pa.major;
+  if (pa.minor !== pb.minor) return pb.minor - pa.minor;
+  if (pa.patch !== pb.patch) return pb.patch - pa.patch;
+  if (!pa.pre && pb.pre) return -1;
+  if (pa.pre && !pb.pre) return 1;
+  return pb.pre.localeCompare(pa.pre);
+}
+
+export function resolveInstalledHookScriptPath(preferredVersion = null, codexHome = CODEX_HOME) {
+  const cacheBase = path.join(codexHome, 'plugins', 'cache', MARKETPLACE_NAME, PLUGIN_NAME);
   if (fs.existsSync(cacheBase)) {
+    if (preferredVersion) {
+      const preferredPath = path.join(cacheBase, String(preferredVersion), 'hooks', 'pre-invocation.mjs');
+      if (fs.existsSync(preferredPath)) {
+        return preferredPath;
+      }
+    }
     const versions = fs
       .readdirSync(cacheBase, { withFileTypes: true })
       .filter((d) => d.isDirectory())
-      .map((d) => path.join(cacheBase, d.name, 'hooks', 'pre-invocation.mjs'))
-      .filter((p) => fs.existsSync(p));
+      .map((d) => ({
+        name: d.name,
+        hookPath: path.join(cacheBase, d.name, 'hooks', 'pre-invocation.mjs'),
+      }))
+      .filter((entry) => fs.existsSync(entry.hookPath))
+      .sort((a, b) => compareSemverDesc(a.name, b.name));
     if (versions.length > 0) {
-      return versions[versions.length - 1];
+      return versions[0].hookPath;
     }
   }
   return path.join(REPO_ROOT, 'hooks', 'pre-invocation.mjs');
@@ -191,8 +225,14 @@ function installCodexPlugin() {
     pluginAddResult = runCodexCli(['plugin', 'add', PLUGIN_SPEC]).trim();
   }
 
-  const hookScriptPath = resolveInstalledHookScriptPath();
+  const hookScriptPath = resolveInstalledHookScriptPath(manifest.version);
   const hookInfo = mergeCodexHook(HOOKS_JSON_PATH, hookScriptPath);
+  const trustReminder =
+    '请在 Codex 内确认信任 Seen It 的 UserPromptSubmit Hook（若未自动生效，可在 Codex 设置中查看 hooks 审批）。';
+  const nodePathNote =
+    process.execPath !== '/usr/local/bin/node'
+      ? `hooks.json 已写入当前 Node 路径：${process.execPath}（若后续升级/切换 Node 版本导致失效，请重跑本安装脚本）。`
+      : null;
 
   process.stdout.write(
     `${JSON.stringify(
@@ -204,11 +244,14 @@ function installCodexPlugin() {
         marketplace: marketplaceResult,
         pluginInstall: pluginAddResult,
         hook: hookInfo,
+        trustReminder,
+        ...(nodePathNote ? { nodePathNote } : {}),
       },
       null,
       2
     )}\n`
   );
+  process.stderr.write(`\n[Seen It] ${trustReminder}\n${nodePathNote ? `[Seen It] ${nodePathNote}\n` : ''}`);
 }
 
 function uninstallCodexPlugin() {

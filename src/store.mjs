@@ -271,7 +271,14 @@ function defaultBaseDir(options = {}) {
  * into a safe, collision-resistant directory key: "<slug>-<sha256_8>".
  */
 export function normalizeProjectKey(project) {
-  const raw = typeof project === 'string' && project.trim() ? project.trim() : 'default';
+  let raw = typeof project === 'string' && project.trim() ? project.trim() : 'default';
+  if (path.isAbsolute(raw)) {
+    try {
+      raw = fs.realpathSync(raw);
+    } catch {
+      // Keep original path when it does not exist or cannot be resolved
+    }
+  }
   // Normalize directory-style trailing slashes & repeated slashes
   const normalized = raw
     .replace(/\\/g, '/')
@@ -921,23 +928,29 @@ export function createMediaMemoryStore(options = {}) {
     if (!displayName || displayName === 'default') return;
     try {
       const namesPath = assertInsideDir(baseDir, path.join(baseDir, PROJECT_NAMES_FILENAME));
-      updateJsonObjectLocked(namesPath, (names) => {
-        if (names[projectKey] !== displayName) {
-          names[projectKey] = displayName;
-          return true;
-        }
-        return false;
-      });
-      if (path.isAbsolute(trimmed) && fs.existsSync(trimmed) && fs.statSync(trimmed).isDirectory()) {
-        const rootsPath = assertInsideDir(baseDir, path.join(baseDir, PROJECT_ROOTS_FILENAME));
-        const resolved = path.resolve(trimmed);
-        updateJsonObjectLocked(rootsPath, (roots) => {
-          if (roots[projectKey] !== resolved) {
-            roots[projectKey] = resolved;
+      const currentNames = loadJsonObjectSafe(namesPath);
+      if (currentNames[projectKey] !== displayName) {
+        updateJsonObjectLocked(namesPath, (names) => {
+          if (names[projectKey] !== displayName) {
+            names[projectKey] = displayName;
             return true;
           }
           return false;
         });
+      }
+      if (path.isAbsolute(trimmed) && fs.existsSync(trimmed) && fs.statSync(trimmed).isDirectory()) {
+        const rootsPath = assertInsideDir(baseDir, path.join(baseDir, PROJECT_ROOTS_FILENAME));
+        const resolved = path.resolve(trimmed);
+        const currentRoots = loadJsonObjectSafe(rootsPath);
+        if (currentRoots[projectKey] !== resolved) {
+          updateJsonObjectLocked(rootsPath, (roots) => {
+            if (roots[projectKey] !== resolved) {
+              roots[projectKey] = resolved;
+              return true;
+            }
+            return false;
+          });
+        }
       }
     } catch {
       // Non-fatal metadata helper
@@ -1052,7 +1065,15 @@ export function createMediaMemoryStore(options = {}) {
     try {
       fs.mkdirSync(baseDir, { recursive: true });
       const statsPath = assertInsideDir(baseDir, path.join(baseDir, STATS_FILENAME));
-      atomicWriteFile(statsPath, `${JSON.stringify(allStats, null, 2)}\n`);
+      updateJsonObjectLocked(statsPath, (data) => {
+        for (const existingKey of Object.keys(data)) {
+          if (!Object.prototype.hasOwnProperty.call(allStats, existingKey)) {
+            delete data[existingKey];
+          }
+        }
+        Object.assign(data, allStats);
+        return true;
+      });
     } catch {
       // Never break core read/search flows if stats persistence fails
     }
@@ -1080,20 +1101,27 @@ export function createMediaMemoryStore(options = {}) {
 
   function recordReuseStat({ projectKey, sourceId, avoidedVideoSec = 0, tokensSaved = 0, countAsAvoided = true }) {
     if (!projectKey || projectKey === normalizeProjectKey(BLINDBOX_PROJECT)) return;
-    const allStats = loadAllStats();
-    const cur = allStats[projectKey] && typeof allStats[projectKey] === 'object'
-      ? allStats[projectKey]
-      : emptyProjectStats(projectKey);
-    cur.hits = Number(cur.hits || 0) + 1;
-    const ids = new Set(Array.isArray(cur.avoidedSourceIds) ? cur.avoidedSourceIds : []);
-    if (countAsAvoided && sourceId) ids.add(sourceId);
-    cur.avoidedSourceIds = Array.from(ids);
-    cur.avoidedCount = cur.avoidedSourceIds.length;
-    cur.avoidedVideoSec = Number(cur.avoidedVideoSec || 0) + Math.max(0, Math.round(avoidedVideoSec));
-    cur.estimatedTokensSaved = Number(cur.estimatedTokensSaved || 0) + Math.max(0, Math.round(tokensSaved));
-    cur.lastHitAt = new Date().toISOString();
-    allStats[projectKey] = cur;
-    saveAllStats(allStats);
+    try {
+      fs.mkdirSync(baseDir, { recursive: true });
+      const statsPath = assertInsideDir(baseDir, path.join(baseDir, STATS_FILENAME));
+      updateJsonObjectLocked(statsPath, (allStats) => {
+        const cur = allStats[projectKey] && typeof allStats[projectKey] === 'object'
+          ? { ...allStats[projectKey] }
+          : emptyProjectStats(projectKey);
+        cur.hits = Number(cur.hits || 0) + 1;
+        const ids = new Set(Array.isArray(cur.avoidedSourceIds) ? cur.avoidedSourceIds : []);
+        if (countAsAvoided && sourceId) ids.add(sourceId);
+        cur.avoidedSourceIds = Array.from(ids);
+        cur.avoidedCount = cur.avoidedSourceIds.length;
+        cur.avoidedVideoSec = Number(cur.avoidedVideoSec || 0) + Math.max(0, Math.round(avoidedVideoSec));
+        cur.estimatedTokensSaved = Number(cur.estimatedTokensSaved || 0) + Math.max(0, Math.round(tokensSaved));
+        cur.lastHitAt = new Date().toISOString();
+        allStats[projectKey] = cur;
+        return true;
+      });
+    } catch {
+      // Never break core read/search flows if stats persistence fails
+    }
   }
 
   function getStats({ project = null } = {}) {
@@ -2336,38 +2364,32 @@ export function createMediaMemoryStore(options = {}) {
   }
 
   function setUiPreferences({ theme, lang, tourCompleted } = {}) {
-    const current = getUiPreferences();
-    let nextTheme = current.theme;
-    if (theme !== undefined) {
-      if (typeof theme !== 'string' || !VALID_THEMES.includes(theme)) {
-        throw new TypeError(`Invalid theme "${theme}". Expected one of: ${VALID_THEMES.join(', ')}`);
-      }
-      nextTheme = theme;
+    if (theme !== undefined && (typeof theme !== 'string' || !VALID_THEMES.includes(theme))) {
+      throw new TypeError(`Invalid theme "${theme}". Expected one of: ${VALID_THEMES.join(', ')}`);
     }
-    let nextLang = current.lang;
-    if (lang !== undefined) {
-      if (typeof lang !== 'string' || !VALID_LANGS.includes(lang)) {
-        throw new TypeError(`Invalid lang "${lang}". Expected one of: ${VALID_LANGS.join(', ')}`);
-      }
-      nextLang = lang;
+    if (lang !== undefined && (typeof lang !== 'string' || !VALID_LANGS.includes(lang))) {
+      throw new TypeError(`Invalid lang "${lang}". Expected one of: ${VALID_LANGS.join(', ')}`);
     }
-    let nextTourCompleted = current.tourCompleted;
-    if (tourCompleted !== undefined) {
-      if (typeof tourCompleted !== 'boolean') {
-        throw new TypeError(`Invalid tourCompleted "${tourCompleted}". Expected boolean.`);
-      }
-      nextTourCompleted = tourCompleted;
+    if (tourCompleted !== undefined && typeof tourCompleted !== 'boolean') {
+      throw new TypeError(`Invalid tourCompleted "${tourCompleted}". Expected boolean.`);
     }
     fs.mkdirSync(baseDir, { recursive: true });
     const prefsPath = assertInsideDir(baseDir, path.join(baseDir, UI_PREFS_FILENAME));
-    const next = {
-      theme: nextTheme,
-      lang: nextLang,
-      tourCompleted: nextTourCompleted,
-      updatedAt: new Date().toISOString(),
-    };
-    atomicWriteFile(prefsPath, `${JSON.stringify(next, null, 2)}\n`);
-    return sanitizeUiPreferences(next);
+    let savedPrefs = sanitizeUiPreferences(DEFAULT_UI_PREFERENCES);
+    updateJsonObjectLocked(prefsPath, (raw) => {
+      const current = sanitizeUiPreferences(raw);
+      const nextTheme = theme !== undefined ? theme : current.theme;
+      const nextLang = lang !== undefined ? lang : current.lang;
+      const nextTourCompleted = tourCompleted !== undefined ? tourCompleted : current.tourCompleted;
+      const updatedAt = new Date().toISOString();
+      raw.theme = nextTheme;
+      raw.lang = nextLang;
+      raw.tourCompleted = nextTourCompleted;
+      raw.updatedAt = updatedAt;
+      savedPrefs = sanitizeUiPreferences(raw);
+      return true;
+    });
+    return savedPrefs;
   }
 
   function runBlindBoxCheck({ code = BLINDBOX_CODE } = {}) {
@@ -2965,6 +2987,35 @@ export function createMediaMemoryStore(options = {}) {
     };
   }
 
+  function findMatchingProjectRoot(dirPath) {
+    if (typeof dirPath !== 'string' || !dirPath.trim() || !path.isAbsolute(dirPath.trim())) {
+      return null;
+    }
+    let resolved;
+    try {
+      resolved = fs.realpathSync(dirPath.trim());
+    } catch {
+      resolved = path.resolve(dirPath.trim());
+    }
+    const savedRoots = loadProjectRoots();
+    let best = null;
+    for (const root of Object.values(savedRoots)) {
+      if (typeof root !== 'string' || !root.trim()) continue;
+      let rootReal;
+      try {
+        rootReal = fs.realpathSync(root.trim());
+      } catch {
+        rootReal = path.resolve(root.trim());
+      }
+      if (resolved === rootReal || resolved.startsWith(`${rootReal}${path.sep}`)) {
+        if (!best || rootReal.length > best.length) {
+          best = rootReal;
+        }
+      }
+    }
+    return best;
+  }
+
   function registerWorkspace(rootDir) {
     if (typeof rootDir !== 'string' || !rootDir.trim()) return null;
     const trimmed = rootDir.trim();
@@ -3156,6 +3207,7 @@ export function createMediaMemoryStore(options = {}) {
     getUiPreferences,
     setUiPreferences,
     getStats,
+    findMatchingProjectRoot,
     registerWorkspace,
     listCandidateProjects,
     scanProjectLinks,

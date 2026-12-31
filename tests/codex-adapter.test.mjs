@@ -16,7 +16,7 @@ import {
   handleJsonRpcMessageAsync,
   startStdioMcpServer,
 } from '../src/mcp-server.mjs';
-import { mergeCodexHook, removeCodexHook } from '../scripts/install-codex-plugin.mjs';
+import { mergeCodexHook, removeCodexHook, resolveInstalledHookScriptPath } from '../scripts/install-codex-plugin.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -416,7 +416,7 @@ with sync_playwright() as p:
     page.locator("[data-action='cite']").click()
     page.wait_for_timeout(150)
     toast_txt = page.locator("#toast").inner_text()
-    assert "Codex" in toast_txt, f"Unexpected cite toast: {toast_txt}"
+    assert "剪贴板" in toast_txt or "Codex" in toast_txt, f"Unexpected cite toast: {toast_txt}"
     assert len(errors) == 0, f"Console/Page errors: {errors}"
     browser.close()
 print(json.dumps({"ok": True, "toast": toast_txt}))
@@ -430,4 +430,173 @@ print(json.dumps({"ok": True, "toast": toast_txt}))
   });
   const parsed = JSON.parse(out.trim());
   assert.equal(parsed.ok, true);
+});
+
+test('local board redirects bare prefix, isolates ?project= across tabs, reuses heartbeated tab, and reads Codex theme', async (t) => {
+  const tmpDir = makeTempDir('seen-it-board-sync-');
+  const codexCfg = path.join(tmpDir, 'config.toml');
+  fs.writeFileSync(codexCfg, '[desktop]\nappearanceTheme = "dark"\n', 'utf8');
+  const store = createMediaMemoryStore({ baseDir: tmpDir });
+  const opened = [];
+  const board = createLocalBoardServer({
+    store,
+    handleRpcAsync: handleJsonRpcMessageAsync,
+    sessionState: { hasInitialized: true, clientInfo: { name: 'codex-mcp-client' }, supportsEmbeddedUi: false },
+    codexConfigPath: codexCfg,
+    tabReuseWindowMs: 30000,
+    openBrowserFn: async (url) => {
+      opened.push(url);
+      return { opened: true };
+    },
+  });
+  t.after(() => {
+    board.close();
+    store.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  const projA = path.join(tmpDir, 'ProjA');
+  const projB = path.join(tmpDir, 'ProjB');
+  store.saveSource({ project: projA, urlOrPath: 'https://www.bilibili.com/video/BV1projA0001', title: '项目A视频' });
+  store.saveSource({ project: projB, urlOrPath: 'https://www.bilibili.com/video/BV1projB0001', title: '项目B视频' });
+
+  const infoA = await board.openBoard({ project: projA });
+  assert.equal(infoA.reusedTab, false);
+  const urlA = new URL(infoA.url);
+  assert.equal(urlA.searchParams.get('project'), projA);
+  const baseUrl = `${urlA.protocol}//${urlA.host}`;
+  const pathPrefix = urlA.pathname.replace(/\/$/, '');
+  const token = urlA.searchParams.get('token');
+
+  // 302 redirect from pathPrefix (no trailing slash) to pathPrefix/
+  const bareRedirect = await fetch(`${baseUrl}${pathPrefix}`, { redirect: 'manual' });
+  assert.equal(bareRedirect.status, 302);
+  assert.equal(bareRedirect.headers.get('location'), `${pathPrefix}/`);
+
+  // Opening project B while A is heartbeated must NOT clobber A's bootstrap
+  const infoB = await board.openBoard({ project: projB });
+  assert.equal(opened.length, 2);
+  const bootA = await fetch(`${baseUrl}${pathPrefix}/api/rpc`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-SeenIt-Token': token },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'seen_it/bootstrap', params: { project: projA } }),
+  }).then((r) => r.json());
+  assert.equal(bootA.result.structuredContent.sources[0].title, '项目A视频');
+  assert.equal(bootA.result.hostContext.theme, 'dark');
+  assert.equal(bootA.result.hostContext.hostLabel, 'Codex');
+  const activeKeyA = bootA.result.structuredContent.activeProject;
+  assert.ok(activeKeyA && activeKeyA !== projA, 'Expected normalized projectKey from bootstrap');
+
+  // Heartbeating with normalized activeProject keeps reusedTab: true for raw-path openBoard calls
+  await fetch(`${baseUrl}${pathPrefix}/api/rpc`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-SeenIt-Token': token },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'seen_it/heartbeat', params: { project: activeKeyA } }),
+  });
+  const reuseA = await board.openBoard({ project: projA });
+  assert.equal(reuseA.reusedTab, true);
+  assert.equal(opened.length, 2);
+
+  // After seen_it/bye with normalized activeProject, re-opening raw-path project A opens a fresh tab
+  await fetch(`${baseUrl}${pathPrefix}/api/rpc`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-SeenIt-Token': token },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'seen_it/bye', params: { project: activeKeyA } }),
+  });
+  const reopenA = await board.openBoard({ project: projA });
+  assert.equal(reopenA.reusedTab, false);
+  assert.equal(opened.length, 3);
+  assert.ok(infoB.url.includes('project='));
+});
+
+test('tools/list hides app_* tools for initialized non-embedded clients while keeping Antigravity full list', async () => {
+  const tmpDir = makeTempDir('seen-it-tools-list-');
+  const store = createMediaMemoryStore({ baseDir: tmpDir });
+  try {
+    const codexState = { hasInitialized: false, clientInfo: null, supportsEmbeddedUi: false };
+    await handleJsonRpcMessageAsync(
+      store,
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name: 'codex-mcp-client' }, capabilities: {} } },
+      { sessionState: codexState }
+    );
+    const codexTools = (
+      await handleJsonRpcMessageAsync(store, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }, { sessionState: codexState })
+    ).result.tools;
+    assert.equal(codexTools.some((t) => t.name.startsWith('app_')), false);
+    assert.equal(codexTools.some((t) => t.name === 'open_memory_board'), true);
+
+    const agyState = { hasInitialized: false, clientInfo: null, supportsEmbeddedUi: false };
+    await handleJsonRpcMessageAsync(
+      store,
+      { jsonrpc: '2.0', id: 3, method: 'initialize', params: { clientInfo: { name: 'antigravity-desktop' }, capabilities: {} } },
+      { sessionState: agyState }
+    );
+    const agyTools = (
+      await handleJsonRpcMessageAsync(store, { jsonrpc: '2.0', id: 4, method: 'tools/list', params: {} }, { sessionState: agyState })
+    ).result.tools;
+    assert.equal(agyTools.some((t) => t.name === 'app_list_projects'), true);
+  } finally {
+    store.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('hook extracts pure-Chinese recall phrases, matches subdirectory to git/registered root, and resolves symlinks', (t) => {
+  const tmpDir = makeTempDir('seen-it-hook-zh-');
+  const realRepo = path.join(tmpDir, 'real-repo');
+  const subDir = path.join(realRepo, 'packages', 'sub');
+  const linkRepo = path.join(tmpDir, 'link-repo');
+  fs.mkdirSync(path.join(realRepo, '.git'), { recursive: true });
+  fs.mkdirSync(subDir, { recursive: true });
+  fs.symlinkSync(realRepo, linkRepo);
+
+  const store = createMediaMemoryStore({ baseDir: tmpDir });
+  t.after(() => {
+    store.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  store.saveSource({
+    project: realRepo,
+    urlOrPath: 'https://www.bilibili.com/video/BV1zhrecall01',
+    title: '极简摄影构图教程',
+    summary: '三分法与光线控制入门',
+    tags: ['摄影构图'],
+  });
+  // Symlink path must resolve to the exact same project store
+  const viaLink = store.checkSource({ project: linkRepo, urlOrPath: 'https://www.bilibili.com/video/BV1zhrecall01', trackStats: false });
+  assert.equal(viaLink.exists, true);
+
+  const hookPath = path.join(REPO_ROOT, 'hooks/pre-invocation.mjs');
+  const out = JSON.parse(
+    execFileSync(process.execPath, [hookPath], {
+      input: JSON.stringify({
+        hook_event_name: 'UserPromptSubmit',
+        cwd: subDir,
+        prompt: '之前看过的那个关于极简摄影构图的视频讲了啥',
+      }),
+      encoding: 'utf8',
+      env: { ...process.env, MEDIA_MEMORY_HOME: tmpDir },
+    })
+  );
+  assert.match(out.hookSpecificOutput?.additionalContext || '', /极简摄影构图教程/);
+});
+
+test('resolveInstalledHookScriptPath sorts semver numerically and prefers manifest version', (t) => {
+  const tmpDir = makeTempDir('seen-it-semver-');
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  const cacheBase = path.join(tmpDir, 'plugins', 'cache', 'seen-it', 'seen-it');
+  for (const v of ['0.2.0', '0.10.0', '0.9.0']) {
+    const p = path.join(cacheBase, v, 'hooks', 'pre-invocation.mjs');
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, '// hook\n', 'utf8');
+  }
+  assert.equal(
+    resolveInstalledHookScriptPath(null, tmpDir),
+    path.join(cacheBase, '0.10.0', 'hooks', 'pre-invocation.mjs')
+  );
+  assert.equal(
+    resolveInstalledHookScriptPath('0.9.0', tmpDir),
+    path.join(cacheBase, '0.9.0', 'hooks', 'pre-invocation.mjs')
+  );
 });

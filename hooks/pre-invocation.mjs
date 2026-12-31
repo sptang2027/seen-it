@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
 import { createMediaMemoryStore } from '../src/store.mjs';
 import { formatSeconds } from '../src/canonical.mjs';
 
@@ -12,7 +14,85 @@ const CROSS_PROJECT_RECALL_RE =
 const FORBID_CROSS_PROJECT_RE =
   /(?:不要|别|不用|禁止|勿|切勿|不能|无需|不需要|停止).{0,8}(?:跨项目|查(?:别的|其他|另[一外]个)项目|搜(?:别的|其他|另[一外]个)项目|共享)|(?:don['’]?t|do\s+not|never|no)\s+(?:search|check|look\s+up|use|share)\s+(?:other|another|across)\s+projects?/i;
 const ASCII_TOPIC_RE = /[A-Za-z][A-Za-z0-9_-]{2,24}/g;
+const CJK_SEQ_RE = /[\u4e00-\u9fff]{2,}/g;
 const STOP_WORDS = new Set(['the', 'and', 'for', 'with', 'this', 'that', 'what', 'how', 'seen', 'video', 'link', 'url', 'mcp', 'pdf', 'mp4', 'mov']);
+const CJK_STOP_WORDS = [
+  '讲了啥', '怎么说', '查一下', '找一下', '看过的', '读过的', '发过的', '存过的', '参考图', '风格图',
+  '有没有', '是不是', '能不能', '还记得', '之前', '上次', '上回', '以前', '曾经', '早前', '昨天', '前天',
+  '上周', '刚才', '刚刚', '记得', '看过', '读过', '发过', '存过', '记过', '找过', '聊过', '提过', '给过',
+  '喂过', '传过', '上传', '收藏', '那个', '那条', '那篇', '那张', '这个', '这条', '这篇', '这张', '什么',
+  '哪个', '哪些', '哪里', '怎么', '关于', '一下', '里面', '帮我', '请问', '可以', '视频', '文章', '链接',
+  '推文', '微博', '文档', '资料', '教程', '网页', '笔记', '图片', '截图', '照片', '文件', '内容', '讲了',
+  '说的', '其他', '别的', '项目',
+];
+const CJK_STOP_RE = new RegExp(CJK_STOP_WORDS.join('|'), 'g');
+
+function realpathSafe(targetPath) {
+  if (typeof targetPath !== 'string' || !targetPath.trim()) return null;
+  const trimmed = targetPath.trim();
+  if (!path.isAbsolute(trimmed)) return trimmed;
+  try {
+    return fs.realpathSync(trimmed);
+  } catch {
+    return path.resolve(trimmed);
+  }
+}
+
+function findNearestGitRoot(dirPath) {
+  if (typeof dirPath !== 'string' || !path.isAbsolute(dirPath)) return null;
+  let cur = dirPath;
+  for (let i = 0; i < 12; i += 1) {
+    try {
+      if (fs.existsSync(path.join(cur, '.git'))) {
+        return cur;
+      }
+    } catch {
+      return null;
+    }
+    const parent = path.dirname(cur);
+    if (!parent || parent === cur) break;
+    cur = parent;
+  }
+  return null;
+}
+
+function extractRecallKeywords(text) {
+  if (typeof text !== 'string') return [];
+  const seen = new Set();
+  const out = [];
+  for (const match of text.match(ASCII_TOPIC_RE) || []) {
+    const low = match.toLowerCase();
+    if (!STOP_WORDS.has(low) && !seen.has(low)) {
+      seen.add(low);
+      out.push(match);
+    }
+    if (out.length >= 2) break;
+  }
+  // Extract concise 2–4 char Chinese phrases (stripping stopwords) so pure-Chinese recalls hit saved titles
+  const cjkCleaned = text.replace(CJK_STOP_RE, ' ');
+  const cjkCandidates = [];
+  for (const chunk of cjkCleaned.match(CJK_SEQ_RE) || []) {
+    if (chunk.length >= 2 && chunk.length <= 4) {
+      cjkCandidates.push(chunk);
+    } else if (chunk.length > 4) {
+      // Take leading 4-char and trailing 2–4 char chunks or 3-char slice
+      cjkCandidates.push(chunk.slice(0, 4));
+      const tail = chunk.slice(-3);
+      if (tail !== chunk.slice(0, 4)) cjkCandidates.push(tail);
+    }
+  }
+  cjkCandidates.sort((a, b) => b.length - a.length);
+  for (const phrase of cjkCandidates) {
+    const trimmed = phrase.replace(/^[的了呢吗啊吧呀着过在和与把被让给向从到]+|[的了呢吗啊吧呀着过在和与把被让给向从到]+$/g, '');
+    if (trimmed.length < 2 || trimmed.length > 4) continue;
+    if (!seen.has(trimmed)) {
+      seen.add(trimmed);
+      out.push(trimmed);
+    }
+    if (out.length >= 4) break;
+  }
+  return out;
+}
 
 function readStdin() {
   return new Promise((resolve) => {
@@ -38,21 +118,6 @@ function extractUrls(text) {
       out.push(cleaned);
     }
     if (out.length >= 5) break;
-  }
-  return out;
-}
-
-function extractRecallKeywords(text) {
-  if (typeof text !== 'string') return [];
-  const seen = new Set();
-  const out = [];
-  for (const match of text.match(ASCII_TOPIC_RE) || []) {
-    const low = match.toLowerCase();
-    if (!STOP_WORDS.has(low) && !seen.has(low)) {
-      seen.add(low);
-      out.push(match);
-    }
-    if (out.length >= 2) break;
   }
   return out;
 }
@@ -98,18 +163,21 @@ function main(rawInput) {
     return {};
   }
 
-  const workspaceList = Array.isArray(payload.workspacePaths)
+  const rawWorkspaceList = Array.isArray(payload.workspacePaths)
     ? payload.workspacePaths
     : Array.isArray(payload.workspace_roots)
       ? payload.workspace_roots
       : [];
-  const cwdPath = typeof payload.cwd === 'string' && payload.cwd.trim() ? payload.cwd.trim() : null;
+  const workspaceList = rawWorkspaceList
+    .filter((ws) => typeof ws === 'string' && ws.trim())
+    .map((ws) => realpathSafe(ws))
+    .filter(Boolean);
+  const cwdPath = typeof payload.cwd === 'string' && payload.cwd.trim() ? realpathSafe(payload.cwd.trim()) : null;
   const matchedWorkspace = cwdPath
     ? workspaceList
-        .filter((ws) => typeof ws === 'string' && (cwdPath === ws || cwdPath.startsWith(`${ws}/`)))
+        .filter((ws) => cwdPath === ws || cwdPath.startsWith(`${ws}${path.sep}`))
         .sort((a, b) => b.length - a.length)[0]
     : null;
-  const project = matchedWorkspace || workspaceList[0] || cwdPath || 'default';
   const text = codexMode
     ? (typeof payload.prompt === 'string' ? payload.prompt : '')
     : (typeof payload.lastUserInput === 'string' ? payload.lastUserInput : '');
@@ -121,8 +189,17 @@ function main(rawInput) {
 
   const store = createMediaMemoryStore();
   try {
+    let project = matchedWorkspace || workspaceList[0] || null;
+    if (!project && cwdPath) {
+      const matchedRoot = typeof store.findMatchingProjectRoot === 'function'
+        ? store.findMatchingProjectRoot(cwdPath)
+        : null;
+      project = matchedRoot || findNearestGitRoot(cwdPath) || cwdPath;
+    }
+    if (!project) project = 'default';
+
     // Passively register seen workspace paths (0 tokens, no file scanning) so Seen It can list them in the picker
-    const rootsToRegister = workspaceList.length > 0 ? workspaceList.slice(0, 5) : (cwdPath ? [cwdPath] : []);
+    const rootsToRegister = workspaceList.length > 0 ? workspaceList.slice(0, 5) : (project !== 'default' ? [project] : []);
     for (const ws of rootsToRegister) {
       if (typeof ws === 'string' && ws.trim()) {
         store.registerWorkspace(ws);

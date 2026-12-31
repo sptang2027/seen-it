@@ -4,6 +4,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Seen It</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('seenItTheme');
+        if (t && ['apollo', 'mint', 'sky', 'host'].indexOf(t) !== -1) {
+          document.documentElement.setAttribute('data-theme', t);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <style>
     :root {
       --font-ui: var(--font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif);
@@ -2269,6 +2279,8 @@
         editDraft: { title: '', summary: '', tags: [] },
         confirmDelete: false,
         theme: 'apollo',
+        hostLabel: null,
+        hostThemePinned: false,
         lang: 'zh',
         loadingList: false,
         loadingDetail: false,
@@ -2434,6 +2446,13 @@
         const tDict = (I18N[state.lang] || I18N.zh).themes[meta.id] || I18N.zh.themes.apollo;
         state.theme = meta.id;
         document.documentElement.setAttribute('data-theme', meta.id);
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('seenItTheme', meta.id);
+          }
+        } catch {
+          // Ignore storage restrictions in sandboxed iframes
+        }
         el.brandSub.textContent = tr('sub');
         el.themeBtnLabel.textContent = tDict.short;
         el.themeBtnSwatch.style.background = meta.dot;
@@ -2533,14 +2552,20 @@
           document.querySelector && document.querySelector('meta[name="seen-it-bridge"][content="http"]')
         );
         let httpToken = null;
+        let initialProject = null;
         if (!isEmbedded && (location.protocol === 'http:' || location.protocol === 'https:')) {
           try {
             const sp = new URLSearchParams(location.search);
+            const p = sp.get('project');
+            if (p && p.trim()) initialProject = p.trim();
             const t = sp.get('token');
             if (t) {
               httpToken = t;
               if (window.history && typeof window.history.replaceState === 'function') {
-                window.history.replaceState(null, '', location.pathname);
+                const cleanSp = new URLSearchParams();
+                if (initialProject) cleanSp.set('project', initialProject);
+                const qs = cleanSp.toString();
+                window.history.replaceState(null, '', `${location.pathname}${qs ? `?${qs}` : ''}`);
               }
             }
           } catch {
@@ -2607,6 +2632,33 @@
             return data.result;
           } finally {
             if (timer) clearTimeout(timer);
+          }
+        }
+
+        function sendHttpHeartbeat(kind = 'heartbeat') {
+          if (!isHttpMode) return;
+          const method = kind === 'bye' ? 'seen_it/bye' : 'seen_it/heartbeat';
+          const proj = state.activeProject || initialProject || null;
+          const headers = {
+            'Content-Type': 'application/json',
+            'X-SeenIt-Requested-With': '1',
+            ...(httpToken ? { 'X-SeenIt-Token': httpToken } : {}),
+          };
+          try {
+            fetch('./api/rpc', {
+              method: 'POST',
+              credentials: 'same-origin',
+              keepalive: kind === 'bye',
+              headers,
+              body: JSON.stringify({
+                jsonrpc: '2.0',
+                id: nextId++,
+                method,
+                params: proj ? { project: proj } : {},
+              }),
+            }).catch(() => {});
+          } catch {
+            // Best-effort tab lifecycle signal
           }
         }
 
@@ -2695,7 +2747,7 @@
               typeof window.matchMedia === 'function'
                 ? window.matchMedia('(prefers-color-scheme: dark)')
                 : null;
-            const hostTheme = mql && mql.matches ? 'dark' : 'light';
+            const osTheme = mql && mql.matches ? 'dark' : 'light';
             state.connected = true;
             state.hostCapabilities = {
               serverTools: true,
@@ -2704,17 +2756,39 @@
               message: true,
               standaloneClipboard: true,
             };
-            applyHostContext({ theme: hostTheme, displayMode: 'fullscreen' });
+            applyHostContext({ theme: osTheme, displayMode: 'fullscreen' });
             if (mql && typeof mql.addEventListener === 'function') {
               mql.addEventListener('change', (ev) => {
-                applyHostContext({ theme: ev.matches ? 'dark' : 'light', displayMode: 'fullscreen' });
+                if (!state.hostThemePinned) {
+                  applyHostContext({ theme: ev.matches ? 'dark' : 'light', displayMode: 'fullscreen' });
+                }
               });
             }
-            const bootResult = await httpRpc('seen_it/bootstrap', {}, 12000);
+            const bootResult = await httpRpc(
+              'seen_it/bootstrap',
+              initialProject ? { project: initialProject } : {},
+              12000
+            );
+            const bootHostCtx = bootResult && bootResult.hostContext;
+            if (bootHostCtx && typeof bootHostCtx === 'object') {
+              if (typeof bootHostCtx.hostLabel === 'string' && bootHostCtx.hostLabel.trim()) {
+                state.hostLabel = bootHostCtx.hostLabel.trim();
+              }
+              if (bootHostCtx.theme === 'dark' || bootHostCtx.theme === 'light') {
+                state.hostThemePinned = true;
+                applyHostContext({ theme: bootHostCtx.theme, displayMode: 'fullscreen' });
+              }
+            }
             if (handlers.toolresult && bootResult) {
               handlers.toolresult(bootResult);
             }
-            return { hostCapabilities: state.hostCapabilities, hostContext: { theme: hostTheme } };
+            state.bootstrapped = true;
+            window.setInterval(() => {
+              sendHttpHeartbeat('heartbeat');
+            }, 20000);
+            window.addEventListener('pagehide', () => sendHttpHeartbeat('bye'));
+            const resolvedTheme = state.hostContext.theme || osTheme;
+            return { hostCapabilities: state.hostCapabilities, hostContext: { theme: resolvedTheme } };
           }
 
           const result = await request('ui/initialize', {
@@ -2770,6 +2844,7 @@
         }
 
         return {
+          isHttpMode,
           handlers,
           connect,
           request,
@@ -2778,6 +2853,7 @@
           sendMessage,
           openLink,
           sendSizeChanged,
+          sendHttpHeartbeat,
         };
       })();
 
@@ -4045,7 +4121,13 @@
             ]);
             showToast(
               state.hostCapabilities && state.hostCapabilities.standaloneClipboard
-                ? (state.lang === 'en' ? 'Citation copied — paste into Codex' : '已复制引用内容，回到 Codex 粘贴即可')
+                ? state.hostLabel
+                  ? (state.lang === 'en'
+                    ? `Citation copied — paste into ${state.hostLabel}`
+                    : `已复制引用内容，回到 ${state.hostLabel} 粘贴即可`)
+                  : (state.lang === 'en'
+                    ? 'Copied to clipboard — switch back to chat to paste'
+                    : '已复制到剪贴板，请切回对话粘贴')
                 : tr('toastCited')
             );
           } catch (err) {
@@ -4062,7 +4144,13 @@
             ]);
             showToast(
               state.hostCapabilities && state.hostCapabilities.standaloneClipboard
-                ? (state.lang === 'en' ? 'Prompt copied — paste into Codex' : '已复制追问指令，回到 Codex 粘贴即可')
+                ? state.hostLabel
+                  ? (state.lang === 'en'
+                    ? `Prompt copied — paste into ${state.hostLabel}`
+                    : `已复制追问指令，回到 ${state.hostLabel} 粘贴即可`)
+                  : (state.lang === 'en'
+                    ? 'Copied to clipboard — switch back to chat to paste'
+                    : '已复制到剪贴板，请切回对话粘贴')
                 : tr('toastAsked')
             );
           } catch (err) {
@@ -4073,14 +4161,16 @@
           try {
             if (/^file:\/\//i.test(url)) {
               let openedInPane = false;
-              try {
-                const resp = await bridge.request('com.google.antigravity/toggle-aux-pane', {
-                  tabType: 'fileView',
-                  uri: url,
-                });
-                openedInPane = Boolean(resp && !resp.isError);
-              } catch {
-                openedInPane = false;
+              if (!bridge.isHttpMode) {
+                try {
+                  const resp = await bridge.request('com.google.antigravity/toggle-aux-pane', {
+                    tabType: 'fileView',
+                    uri: url,
+                  });
+                  openedInPane = Boolean(resp && !resp.isError);
+                } catch {
+                  openedInPane = false;
+                }
               }
               if (!openedInPane) {
                 await callAppTool('app_open_local_file', {
@@ -4422,11 +4512,37 @@
       }
 
       /* ============ Boot ============ */
+      let initialTheme = 'apollo';
+      try {
+        const savedTheme = typeof localStorage !== 'undefined' ? localStorage.getItem('seenItTheme') : null;
+        if (savedTheme && THEME_META.some((t) => t.id === savedTheme)) {
+          initialTheme = savedTheme;
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
       applyStaticI18n();
-      applyTheme('apollo');
+      applyTheme(initialTheme);
       renderProjectMenu();
       renderList(true);
       renderDetail();
+
+      if (bridge.isHttpMode) {
+        let lastVisibilityRefreshAt = 0;
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState !== 'visible' || !state.connected || !state.bootstrapped) return;
+          bridge.sendHttpHeartbeat('heartbeat');
+          const now = Date.now();
+          if (now - lastVisibilityRefreshAt < 2000) return;
+          const anyModalOpen =
+            el.blindBoxModal.classList.contains('is-open') ||
+            el.scanModal.classList.contains('is-open') ||
+            el.updateModal.classList.contains('is-open');
+          if (state.isEditing || state.confirmDelete || anyModalOpen) return;
+          lastVisibilityRefreshAt = now;
+          reloadProjects(state.activeProject, state.selectedId);
+        });
+      }
 
       bridge
         .connect()

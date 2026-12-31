@@ -901,8 +901,19 @@ export function handleJsonRpcMessage(store, message, options = {}) {
     case 'ping':
       return jsonRpcResult(id, {});
 
-    case 'tools/list':
-      return jsonRpcResult(id, { tools: TOOL_DEFINITIONS });
+    case 'tools/list': {
+      const hideAppOnlyTools = Boolean(
+        options.sessionState &&
+          options.sessionState.hasInitialized &&
+          options.sessionState.supportsEmbeddedUi === false
+      );
+      const tools = hideAppOnlyTools
+        ? TOOL_DEFINITIONS.filter(
+            (t) => !(t._meta?.ui?.visibility?.length === 1 && t._meta.ui.visibility[0] === 'app')
+          )
+        : TOOL_DEFINITIONS;
+      return jsonRpcResult(id, { tools });
+    }
 
     case 'resources/list':
       return jsonRpcResult(id, { resources: RESOURCE_DEFINITIONS });
@@ -993,6 +1004,7 @@ export async function handleJsonRpcMessageAsync(store, message, options = {}) {
     options.sessionState &&
     typeof options.sessionState === 'object'
   ) {
+    options.sessionState.hasInitialized = true;
     options.sessionState.clientInfo = message.params?.clientInfo || null;
     options.sessionState.supportsEmbeddedUi = detectEmbeddedUiSupport(message.params);
   }
@@ -1032,7 +1044,9 @@ export async function handleJsonRpcMessageAsync(store, message, options = {}) {
         };
         const summaryText = boardInfo.openedInBrowser
           ? `已在本地浏览器打开 Seen It 可视化面板（共 ${projectCount} 个项目）。`
-          : `Seen It 本地服务已就绪（共 ${projectCount} 个项目），但未能自动拉起浏览器，可在终端运行 \`node src/cli.mjs --board\` 打开面板。`;
+          : boardInfo.reusedTab
+            ? `Seen It 可视化面板已在本地浏览器中打开（共 ${projectCount} 个项目），已复用现有标签页。`
+            : `Seen It 本地服务已就绪（共 ${projectCount} 个项目），但未能自动拉起浏览器，可在终端运行 \`node src/cli.mjs --board\` 打开面板。`;
         return jsonRpcResult(message.id, toolSuccess(safePayload, summaryText));
       } catch (err) {
         return jsonRpcResult(message.id, toolFailure(err instanceof Error ? err.message : String(err)));
@@ -1105,6 +1119,7 @@ export function startStdioMcpServer({
   autoOpenBoard = true,
 }) {
   const sessionState = {
+    hasInitialized: false,
     clientInfo: null,
     supportsEmbeddedUi: false,
   };
@@ -1119,6 +1134,7 @@ export function startStdioMcpServer({
         store,
         handleRpcAsync: handleJsonRpcMessageAsync,
         rpcOptions: baseRpcOptions,
+        sessionState,
         appHtmlPath,
         ...(typeof openBrowserFn === 'function' ? { openBrowserFn } : {}),
         autoOpen: autoOpenBoard,
